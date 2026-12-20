@@ -253,11 +253,15 @@ def build_head(M):
                       80, 48, closed_u=True)
 
     # visor: janela em superelipse ACOMPANHANDO a curva do casco (rente, não saliente).
-    VIS_W, VIS_H, VIS_N, VIS_UP = 1.1, 0.8, 2.8, 0.07   # meia-largura e meia-altura (rad), expoente, deslocamento p/ cima
+    # v4 (marcação do Kim): retângulo arredondado — topo quase reto, laterais quase verticais,
+    # base arredondada; mais alto que antes. Expoente maior em cima (cantos mais quadrados).
+    VIS_W, VIS_H, VIS_UP = 1.12, 0.92, 0.06
+    N_TOP, N_BOT = 5.5, 3.4
     def win(r, t):
         c, s_ = math.cos(t), math.sin(t)
-        u = r * _sgnpow(c, 2 / VIS_N); v = r * _sgnpow(s_, 2 / VIS_N)
-        v = v * (0.94 if v < 0 else 1.0)          # base um pouco mais reta
+        n = N_TOP if s_ >= 0 else N_BOT
+        u = r * _sgnpow(c, 2 / n); v = r * _sgnpow(s_, 2 / n)
+        v = v * (0.9 if v < 0 else 1.0)            # base um pouco mais curta que o topo
         return u, v
     def visor_pt(r, t, lift):
         u, v = win(r, t)
