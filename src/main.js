@@ -183,6 +183,7 @@ $('#playBtn').addEventListener('click', () => {
   home.classList.add('hide');
   setTimeout(() => { home.hidden = true; }, 650);
   game.hello();
+  if (is3D()) { current.setPaused(false); setTimeout(() => current.setMonitoring?.(true), 4000); }
 });
 
 // ---------- Lixeira 2D com rastro Tron ----------
@@ -252,6 +253,7 @@ try3D({ mount: $('#scene3d'), reducedMotion, worldState: S.get().world }).then((
   current.destroy();
   current = r3d;
   app.classList.add('is3d');
+  if (!started) current.setPaused(true); else setTimeout(() => current.setMonitoring?.(true), 4000);
   trashBtn.hidden = false;
   current.setHooks({
     say: (t, ms) => game.say(t, ms),

@@ -26,7 +26,7 @@ export async function try3D({ mount, reducedMotion, worldState }) {
     // espera a cena estabilizar e mede
     await new Promise((res) => setTimeout(res, 1800));
     const force = new URLSearchParams(location.search).get('3d') === '1'; // teste: força o 3D
-    if (!force && r3d.getFps() < 22) { r3d.destroy(); throw new Error(`fps baixo (${r3d.getFps().toFixed(0)})`); }
+    if (!force && r3d.getFps() < 15) { r3d.destroy(); throw new Error(`fps baixo (${r3d.getFps().toFixed(0)})`); }
     return r3d;
   } catch (err) {
     console.info('[Fiki] ficando no 2D:', err.message);

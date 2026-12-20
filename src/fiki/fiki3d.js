@@ -249,7 +249,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   }
   function grab(type, ref) {
     held = { type, ref };
-    if (type === 'ball') { props.ball.held = true; props.ball.vel.set(0, 0, 0); }
+    if (type === 'ball') { props.ball.held = true; props.ball.vel.set(0, 0, 0); props.touchBall(); }
     else ref.held = true;
     hooks.onWorld();
   }
@@ -582,17 +582,21 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
       dstNodes[i].quaternion.copy(srcNodes[i].quaternion);
       dstNodes[i].scale.copy(srcNodes[i].scale);
     }
-    renderer.render(scene, camera);
+    if (!paused) renderer.render(scene, camera);
     frames++; fpsAcc += dt;
     if (fpsAcc > 1) { fps = frames / fpsAcc; frames = 0; fpsAcc = 0; adapt(); }
     onFrame.forEach((f) => f());
   }
   // qualidade adaptativa: baixa a resolução antes de desistir do 3D
-  let lowStrikes = 0;
+  // Só mede depois que o jogo está à vista (nada de medir com a página inicial por cima).
+  // Primeiro baixa a resolução; só desiste do 3D com FPS muito baixo por bastante tempo, e nunca no meio de uma tarefa.
+  let lowStrikes = 0, monitoring = false, paused = false;
   function adapt() {
-    if (fps < 40 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.35); renderer.setPixelRatio(pixelRatio); resize(); }
-    lowStrikes = fps < 24 ? lowStrikes + 1 : 0;
-    if (lowStrikes >= 3 && new URLSearchParams(location.search).get('3d') !== '1') emit('tooSlow', fps);
+    if (!monitoring || paused) { lowStrikes = 0; return; }
+    if (fps < 40 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.35); renderer.setPixelRatio(pixelRatio); resize(); return; }
+    lowStrikes = fps < 15 ? lowStrikes + 1 : 0;
+    const busy = brain.mode === 'task' || !!held;
+    if (lowStrikes >= 8 && !busy && new URLSearchParams(location.search).get('3d') !== '1') emit('tooSlow', fps);
   }
   frame();
 
@@ -709,6 +713,8 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     on(ev, fn) { (listeners[ev] ||= []).push(fn); },
     onFrame(fn) { onFrame.push(fn); },
     getFps: () => fps,
+    setPaused(p) { paused = p; },
+    setMonitoring(m) { monitoring = m; lowStrikes = 0; },
     destroy() { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); canvas.remove(); },
   };
 }

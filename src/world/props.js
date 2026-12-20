@@ -126,7 +126,7 @@ function makeChest() {
 function makeBall() {
   const R = 0.16;
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), new THREE.MeshStandardMaterial({ map: soccerTexture(), roughness: 0.5 }));
-  return { mesh, R, pos: new THREE.Vector3(), vel: new THREE.Vector3(), held: false, inChest: true };
+  return { mesh, R, pos: new THREE.Vector3(), vel: new THREE.Vector3(), held: false, inChest: true, lastPlay: 0 };
 }
 
 // ---------------- conjunto ----------------
@@ -233,7 +233,7 @@ export function createProps(world, mirror, obstacles) {
     spawnItem, removeItem,
     popBall() {
       // a bola salta do baú
-      ball.inChest = false; ball.mesh.visible = true;
+      ball.inChest = false; ball.mesh.visible = true; ball.lastPlay = performance.now();
       ball.pos.copy(chestMouth()); ball.pos.y += 0.25;
       const yaw = chest.group.rotation.y;
       // salta para o meio da ilha, onde a criança vê
@@ -242,11 +242,17 @@ export function createProps(world, mirror, obstacles) {
     },
     ballToChest,
     kickBall(fromX, fromZ, power = 2.6) {
+      ball.lastPlay = performance.now();
       const dx = ball.pos.x - fromX, dz = ball.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
       const jitter = (Math.random() - 0.5) * 0.6;
       ball.vel.set((dx / d) * power + jitter, 2.0 + Math.random() * 1.2, (dz / d) * power - jitter);
     },
-    mess() { return items.length + (ball.inChest ? 0 : 1); },
+    // Restos contam na hora. Brinquedo fora do baú só conta depois de 1 minuto sem brincar.
+    mess() {
+      const toyIdle = !ball.inChest && performance.now() - ball.lastPlay > 60_000;
+      return items.filter((i) => i.state === 'rest').length + (toyIdle ? 1 : 0);
+    },
+    touchBall() { ball.lastPlay = performance.now(); },
     update(t, dt) {
       fridge.update(t, dt);
       chest.update(dt);
@@ -274,7 +280,7 @@ export function createProps(world, mirror, obstacles) {
     restore(w) {
       for (const i of w?.items || []) if (FOODS[i.food]) spawnItem(i.food, 'rest', i.x, i.z);
       if (w?.ballOut && w.ball) {
-        ball.inChest = false; ball.mesh.visible = true;
+        ball.inChest = false; ball.mesh.visible = true; ball.lastPlay = performance.now() - 60_000; // já estava largada
         ball.pos.set(w.ball.x, groundHeight(w.ball.x, w.ball.z) + ball.R, w.ball.z); ball.vel.set(0, 0, 0);
         ball.mesh.position.copy(ball.pos);
       }
