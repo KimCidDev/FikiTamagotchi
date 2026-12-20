@@ -74,6 +74,10 @@ function makeStars() {
   return new THREE.Points(g, m);
 }
 
+// v5.3: mar sempre em movimento (ondulações com brilho) e maré: o nível sobe e desce em ciclos,
+// cobrindo e descobrindo a faixa de areia; espuma onde a água encontra a praia.
+export const TIDE = { period: 9, amp: 0.045, base: -0.005 };
+export const tideLevel = (t) => TIDE.base + Math.sin((t / TIDE.period) * Math.PI * 2) * TIDE.amp;
 function makeWater(horizon) {
   const geo = new THREE.PlaneGeometry(260, 260, 1, 1);
   geo.rotateX(-Math.PI / 2);
@@ -86,16 +90,34 @@ function makeWater(horizon) {
       far: { value: horizon.clone() },
       camPos: { value: new THREE.Vector3() },
       night: { value: 0 },
+      level: { value: 0 },
+      R: { value: ISLAND_RADIUS },
     },
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float t, night; uniform vec3 deep, far, camPos; varying vec3 vW;
+    fragmentShader: `uniform float t, night, level, R; uniform vec3 deep, far, camPos; varying vec3 vW;
+      float n2(float x, float z){ return sin(x*1.7+z*.6)*.5 + sin(x*.7-z*1.9)*.35 + sin(x*3.1+z*2.3)*.15; }
+      float ground(vec2 p){ float r = length(vec2(p.x, p.y*1.25)); float e = smoothstep(R*.55, R, r);
+        return (.26 + n2(p.x*.5, p.y*.5)*.05)*(1.-e) - e*.18; }
+      float waves(vec2 p){ return sin(p.x*2.3 + t*1.4)*.5 + sin(p.y*3.1 - t*1.1)*.35 + sin((p.x+p.y)*4.7 + t*2.1)*.2 + sin((p.x-p.y)*6.3 - t*2.6)*.12; }
       void main(){
         float d = length(vW.xz - camPos.xz);
-        float rip = sin(vW.x*1.3 + t*0.9) * sin(vW.z*2.1 - t*0.7) + sin(vW.x*0.45 - vW.z*0.8 + t*0.5);
-        float lines = smoothstep(.75, 1., sin(vW.z*3.2 + rip*1.4 + t*.6)) * .06;
+        vec2 e = vec2(.06, 0.);
+        float h = waves(vW.xz);
+        vec3 n = normalize(vec3(waves(vW.xz+e.xy)-h, .55, waves(vW.xz+e.yx)-h));
+        vec3 v = normalize(camPos - vW);
+        float fres = pow(1. - max(dot(n, v), 0.), 3.);
+        float glint = pow(max(dot(reflect(-v, n), normalize(vec3(-.3,.5,-.8))), 0.), 60.);
         float fade = smoothstep(4., 55., d);
-        vec3 c = mix(deep, far, fade) + lines;
-        float a = mix(.58, 1., smoothstep(2., 26., d));   // perto: transparente (mostra o reflexo)
+        vec3 c = mix(deep, far, fade);
+        c += (n.x*.5 + n.z*.35) * .07 * (1. - fade*.7);           // ondulações visíveis perto
+        c += fres * .18 * mix(vec3(1.), far, .5) + glint * .45;
+        // espuma na beira da praia (acompanha a maré)
+        float dep = level - ground(vW.xz);
+        float foam = smoothstep(-.005, .012, dep) * (1. - smoothstep(.012, .06 + .02*sin(t*1.7 + vW.x*3.), dep));
+        foam *= .65 + .35*sin(vW.x*9. + vW.z*7. + t*2.3);
+        c = mix(c, vec3(1.), clamp(foam, 0., 1.) * .8);
+        float a = mix(.58, 1., smoothstep(2., 26., d));
+        a = max(a, foam * .9);
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
       }`,
@@ -115,51 +137,140 @@ function makeIsland() {
   const pos = ring.attributes.position;
   const col = [];
   const cA = new THREE.Color('#5fae2e'), cB = new THREE.Color('#8fd14a'), cC = new THREE.Color('#47902a');
+  const sand = new THREE.Color('#f1dcb4'), wet = new THREE.Color('#c9b28c');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i) * 0.8;
     pos.setZ(i, z);
     const y = groundHeight(x, z);
     pos.setY(i, y);
     const k = (n2(x * 2.2, z * 2.2) + 1) / 2;
-    const c = cA.clone().lerp(cB, k * 0.8).lerp(cC, Math.max(0, -y * 3));
+    let c = cA.clone().lerp(cB, k * 0.8);
+    // faixa de areia onde a maré vai e volta (mais escura/molhada embaixo)
+    c.lerp(sand, THREE.MathUtils.smoothstep(0.14, 0.06, y));
+    c.lerp(wet, THREE.MathUtils.smoothstep(0.03, -0.05, y));
     col.push(c.r, c.g, c.b);
   }
   ring.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   ring.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: groundTexture() });
   const island = new THREE.Mesh(ring, mat);
   island.name = 'ground';
   return island;
 }
 
+// v5.3: grama com lâminas afinadas (base escura → ponta clara), vento e pegadas.
+// As pegadas são pontos (x, z, força) que achatam as lâminas no shader; voltam em ~1 s.
+const TRAMPLE_N = 8;
+const grassUniforms = { gT: { value: 0 }, gTr: { value: Array.from({ length: TRAMPLE_N }, () => new THREE.Vector4(0, 0, 0, 0)) } };
 function makeGrass() {
-  // tufos de grama instanciados: dão a textura "felpuda" da referência
+  // lâmina com 3 triângulos, afinando até a ponta e levemente curvada
+  const v = [-0.018, 0, 0, 0.018, 0, 0, -0.012, 0.036, 0.004, 0.012, 0.036, 0.004, 0, 0.075, 0.016];
   const blade = new THREE.BufferGeometry();
-  blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.016, 0, 0, 0.016, 0, 0, 0, 0.065, 0.01], 3));
+  blade.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  blade.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
+  const vc = [0.55, 0.62, 0.5, 0.55, 0.62, 0.5, 0.85, 0.9, 0.78, 0.85, 0.9, 0.78, 1.15, 1.18, 1.0];
+  blade.setAttribute('color', new THREE.Float32BufferAttribute(vc, 3));
   blade.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ color: '#7cc43e', roughness: 1, side: THREE.DoubleSide });
-  const N = 9000;
+  const mat = new THREE.MeshStandardMaterial({ color: '#86cc45', roughness: 0.92, side: THREE.DoubleSide, vertexColors: true });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.gT = grassUniforms.gT; sh.uniforms.gTr = grassUniforms.gTr;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float gT; uniform vec4 gTr[${TRAMPLE_N}];`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+        float hk = position.y / 0.075;
+        // vento: balanço suave que varia pela ilha
+        transformed.x += sin(gT * 1.6 + ip.x * 1.7 + ip.z * 0.9) * 0.010 * hk;
+        transformed.z += cos(gT * 1.3 + ip.z * 1.5) * 0.006 * hk;
+        // pisada: achata a lâmina perto dos pés
+        float squash = 0.0;
+        for (int i = 0; i < ${TRAMPLE_N}; i++) {
+          float d = distance(ip.xz, gTr[i].xy);
+          squash = max(squash, gTr[i].z * (1.0 - smoothstep(0.06, 0.2, d)));
+        }
+        transformed.y *= 1.0 - 0.82 * squash;
+        transformed.xz *= 1.0 + 0.6 * squash;`);
+  };
+  const N = 12000;
   const inst = new THREE.InstancedMesh(blade, mat, N);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   const c = new THREE.Color();
   let i = 0;
   while (i < N) {
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * ISLAND_RADIUS * 0.92;
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * ISLAND_RADIUS * 0.9;
     const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8;
     const y = groundHeight(x, z);
-    if (y < 0.02) continue;
-    p.set(x, y - 0.01, z);
-    e.set((Math.random() - 0.5) * 0.5, Math.random() * Math.PI, (Math.random() - 0.5) * 0.5);
+    if (y < 0.1) continue;                       // a faixa de areia perto da água fica sem grama
+    p.set(x, y - 0.008, z);
+    e.set((Math.random() - 0.5) * 0.6, Math.random() * Math.PI, (Math.random() - 0.5) * 0.6);
     q.setFromEuler(e);
-    const sc = 0.6 + Math.random() * 0.8;
-    s.set(sc, sc * (0.7 + Math.random() * 0.6), sc);
+    const sc = 0.55 + Math.random() * 0.8;
+    s.set(sc, sc * (0.7 + Math.random() * 0.7), sc);
     m.compose(p, q, s);
     inst.setMatrixAt(i, m);
-    c.setHSL(0.25 + Math.random() * 0.04, 0.5, 0.42 + Math.random() * 0.12);
+    const patch = (n2(x * 1.3, z * 1.3) + 1) / 2;      // manchas de tom, como grama de verdade
+    c.setHSL(0.24 + patch * 0.05 + Math.random() * 0.02, 0.48 + patch * 0.12, 0.36 + Math.random() * 0.1 + patch * 0.06);
     inst.setColorAt(i, c);
     i++;
   }
+  inst.frustumCulled = false;
   return inst;
+}
+
+// textura do chão: pontinhos e risquinhos de grama em tons variados (canvas, sem arquivo)
+function groundTexture() {
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#7d8f60'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    const px = Math.random() * S, py = Math.random() * S, l = 2 + Math.random() * 5;
+    x.strokeStyle = `hsl(${85 + Math.random() * 25}, ${40 + Math.random() * 25}%, ${30 + Math.random() * 28}%)`;
+    x.lineWidth = 0.8 + Math.random() * 0.9;
+    x.beginPath(); x.moveTo(px, py); x.lineTo(px + (Math.random() - 0.5) * 2, py - l); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+// árvore redonda (copa em bolhas) e arbusto, para variar a vegetação
+function makeRoundTree(height, seed) {
+  const g = new THREE.Group();
+  let rnd = seed; const R = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, height * 0.55, 8), new THREE.MeshStandardMaterial({ color: '#8b6f4e', roughness: 0.9 }));
+  trunk.position.y = height * 0.275; g.add(trunk);
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#5aa83a', roughness: 0.8, flatShading: true });
+  const crown = new THREE.Group(); crown.position.y = height * 0.62; g.add(crown);
+  for (let i = 0; i < 5; i++) {
+    const r = height * (0.2 + R() * 0.1);
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafMat.clone());
+    b.material.color.setHSL(0.27 + R() * 0.05, 0.5, 0.36 + R() * 0.1);
+    const a = i * 1.26 + R();
+    b.position.set(Math.cos(a) * r * 0.7, (R() - 0.3) * r * 0.9 + (i === 4 ? r * 0.7 : 0), Math.sin(a) * r * 0.6);
+    crown.add(b);
+  }
+  g.userData.crown = crown;
+  return g;
+}
+function makeBush(size, seed) {
+  const g = new THREE.Group();
+  let rnd = seed; const R = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 4; i++) {
+    const r = size * (0.45 + R() * 0.25);
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }));
+    b.material.color.setHSL(0.28 + R() * 0.06, 0.5, 0.33 + R() * 0.1);
+    b.position.set((R() - 0.5) * size, r * 0.6, (R() - 0.5) * size * 0.7);
+    g.add(b);
+  }
+  // florzinhas em tons Femik
+  const fl = ['#ff6fd0', '#9b7bff', '#3ee6f2', '#ffd36f'];
+  for (let i = 0; i < 6; i++) {
+    const f = new THREE.Mesh(new THREE.SphereGeometry(size * 0.07, 8, 6), new THREE.MeshStandardMaterial({ color: fl[i % 4], roughness: 0.5, emissive: fl[i % 4], emissiveIntensity: 0.15 }));
+    const a = R() * Math.PI * 2;
+    f.position.set(Math.cos(a) * size * 0.55, size * (0.55 + R() * 0.35), Math.sin(a) * size * 0.45);
+    g.add(f);
+  }
+  return g;
 }
 
 function leafGeometry() {
@@ -277,8 +388,37 @@ export function createIsland(scene) {
     obstacles.push({ x: p.x, z: p.z, r: 0.55 });
   }
 
+  // v5.3: +5 árvores e arbustos com flores, fora da área de brincar e longe dos móveis
+  const extra = [
+    { kind: 'palm', x: 2.6, z: -3.6, h: 4.6, lean: -0.25, n: 40, seed: 33, r: 0.55 },
+    { kind: 'palm', x: -3.3, z: -1.7, h: 3.7, lean: 0.3, n: 34, seed: 71, r: 0.5 },
+    { kind: 'round', x: -2.5, z: 0.9, h: 2.1, seed: 13, r: 0.55 },
+    { kind: 'round', x: 2.7, z: 0.5, h: 1.8, seed: 57, r: 0.5 },
+    { kind: 'palm', x: 1.6, z: -4.6, h: 3.3, lean: 0.35, n: 30, seed: 91, r: 0.5 },
+    { kind: 'bush', x: -1.9, z: 2.0, s: 0.42, seed: 17, r: 0.35 },
+    { kind: 'bush', x: 2.05, z: 1.75, s: 0.38, seed: 29, r: 0.32 },
+    { kind: 'bush', x: -2.1, z: -2.7, s: 0.36, seed: 41, r: 0.3 },
+    { kind: 'bush', x: 3.3, z: -1.4, s: 0.4, seed: 53, r: 0.32 },
+  ];
+  for (const p of extra) {
+    const y = groundHeight(p.x, p.z);
+    for (const parent of [world, mirror]) {
+      const t = p.kind === 'palm' ? makePalm(p.h, p.lean, p.n, p.seed) : p.kind === 'round' ? makeRoundTree(p.h, p.seed) : makeBush(p.s, p.seed);
+      t.position.set(p.x, y - 0.02, p.z);
+      t.rotation.y = p.seed;
+      parent.add(t);
+      if (t.userData.crown) crowns.push({ crown: t.userData.crown, phase: p.seed });
+    }
+    if (p.kind !== 'bush') { const sh = blobShadow(p.kind === 'round' ? 0.8 : 0.7, 0.3); sh.position.set(p.x + 0.15, y + 0.015, p.z + 0.1); world.add(sh); }
+    obstacles.push({ x: p.x, z: p.z, r: p.r });
+  }
+
   const water = makeWater(SKY_DAY.hor);
   scene.add(water);
+
+  // pegadas: os 2 primeiros slots são os pés (sempre), o resto é um anel de marcas que somem em ~1 s
+  const prints = [];
+  const feet = [new THREE.Vector4(), new THREE.Vector4()];
 
   // estado da paleta atual (interpola suavemente para a paleta-alvo)
   const cur = {};
@@ -311,6 +451,10 @@ export function createIsland(scene) {
     setMode(m) { mode = m === 'dusk' ? 'dusk' : 'dawn'; settled = false; },
     getMode: () => mode,
     darkness: () => cur.lamp,          // 0 no amanhecer, 1 no anoitecer/noite: liga a luz do Fiki
+    water,
+    // pés no chão amassam a grama; cada passo deixa uma marca que volta em ~1 s
+    setFeet(lx, lz, lOn, rx, rz, rOn) { feet[0].set(lx, lz, lOn, 0); feet[1].set(rx, rz, rOn, 0); },
+    footprint(x, z, t) { prints.unshift({ x, z, t0: t }); if (prints.length > TRAMPLE_N - 2) prints.length = TRAMPLE_N - 2; },
     update(t, dt, camera, renderer) {
       for (const c of crowns) {
         c.crown.rotation.z = Math.sin(t * 0.8 + c.phase) * 0.04;
@@ -318,6 +462,20 @@ export function createIsland(scene) {
       }
       water.material.uniforms.t.value = t;
       water.material.uniforms.camPos.value.copy(camera.position);
+      // maré: o mar avança e recua na praia em ciclos
+      const lv = tideLevel(t);
+      water.position.y = lv;
+      water.material.uniforms.level.value = lv;
+      // grama: vento + pegadas
+      grassUniforms.gT.value = t;
+      const tr = grassUniforms.gTr.value;
+      tr[0].copy(feet[0]); tr[1].copy(feet[1]);
+      for (let i = 0; i < TRAMPLE_N - 2; i++) {
+        const pr = prints[i];
+        if (!pr) { tr[i + 2].set(0, 0, 0, 0); continue; }
+        const age = t - pr.t0;
+        tr[i + 2].set(pr.x, pr.z, age < 0.25 ? 1 : Math.max(0, 1 - (age - 0.25) / 0.85), 0);   // marcada ~1 s e volta
+      }
       if (!settled) {
         const tg = target();
         const k = Math.min(1, dt * 1.4);

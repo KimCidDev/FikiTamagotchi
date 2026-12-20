@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from '../../vendor/three/addons/RoundedBoxGeometry.js';
 import { groundHeight, ISLAND_RADIUS } from './island.js';
 import { FOODS, drawSprite, voxelize } from './pixel.js';
+import { TOYS, TOY_KINDS } from './toys.js';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...o });
 
@@ -154,6 +155,43 @@ export function createProps(world, mirror, obstacles) {
   }
   ballToChest();
 
+  // ---------------- brinquedos do baú (v5.3) ----------------
+  const toys = {};
+  for (const k of TOY_KINDS) {
+    const mesh = voxelize(TOYS[k].sprite, 0.026, 2);
+    mesh.visible = false; mesh.name = `toy_${k}`;
+    world.add(mesh);
+    toys[k] = { kind: k, inChest: true, mesh, pos: new THREE.Vector3(), held: false, lastPlay: 0, spin: 0 };
+  }
+  // flores que nascem com o regador (enfeite; não contam como bagunça)
+  const flowers = [];
+  const FLOWER_COLORS = ['#ff6fd0', '#9b7bff', '#3ee6f2', '#ffd54a', '#ff8a5b'];
+  function makeFlower(color) {
+    const g = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.16, 6), std('#3f9a3a', { roughness: 0.8 }));
+    stem.position.y = 0.08; g.add(stem);
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), std('#4fb544', { roughness: 0.8 }));
+    leaf.scale.set(1.4, 0.4, 0.8); leaf.position.set(0.03, 0.06, 0); g.add(leaf);
+    const petalMat = std(color, { roughness: 0.5, emissive: color, emissiveIntensity: 0.18 });
+    for (let i = 0; i < 6; i++) {
+      const pt = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), petalMat);
+      const a = (i / 6) * Math.PI * 2;
+      pt.scale.set(1, 0.5, 1); pt.position.set(Math.cos(a) * 0.035, 0.165, Math.sin(a) * 0.035); g.add(pt);
+    }
+    const mid = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), std('#ffe27a', { roughness: 0.4 }));
+    mid.position.y = 0.17; g.add(mid);
+    return g;
+  }
+  function addFlower(x, z, c = FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)], grown = false) {
+    const g = makeFlower(c);
+    g.position.set(x, groundHeight(x, z) - 0.005, z);
+    g.scale.setScalar(grown ? 1 : 0.01);
+    world.add(g);
+    const m = g.clone(); mirror.add(m);
+    flowers.push({ g, m, x, z, c, grow: grown ? 1 : 0 });
+    if (flowers.length > 12) { const f = flowers.shift(); f.g.parent?.remove(f.g); f.m.parent?.remove(f.m); }
+  }
+
   // Ponto em frente a cada objeto (onde o Fiki para para usar).
   const frontOf = (obj, d = 0.75) => {
     const p = obj.group.position.clone();
@@ -231,6 +269,12 @@ export function createProps(world, mirror, obstacles) {
     fridgeFront: () => frontOf(fridge, 0.8),
     chestFront: () => frontOf(chest, 0.7),
     spawnItem, removeItem,
+    toys,
+    toyMeshes: () => Object.values(toys).filter((t) => !t.inChest).map((t) => t.mesh),
+    toysOut: () => Object.values(toys).filter((t) => !t.inChest).map((t) => t.kind),
+    toyOut(k) { const t = toys[k]; t.inChest = false; t.mesh.visible = true; t.lastPlay = performance.now(); t.pos.copy(chestMouth()); },
+    toyToChest(k) { const t = toys[k]; t.inChest = true; t.held = false; t.mesh.visible = false; t.spin = 0; t.mesh.rotation.set(0, 0, 0); },
+    addFlower,
     popBall() {
       // a bola salta do baú
       ball.inChest = false; ball.mesh.visible = true; ball.lastPlay = performance.now();
@@ -254,11 +298,20 @@ export function createProps(world, mirror, obstacles) {
       const now = performance.now();
       const toyIdle = !ball.inChest && !ball.held && now - ball.lastPlay > 60_000;
       const left = items.filter((i) => !i.held && (i.state === 'rest' || now - (i.born || now) > 45_000)).length;
-      return left + (toyIdle ? 1 : 0);
+      const toysIdle = Object.values(toys).filter((t) => !t.inChest && !t.held && now - t.lastPlay > 60_000).length;
+      return left + (toyIdle ? 1 : 0) + toysIdle;
     },
     touchBall() { ball.lastPlay = performance.now(); },
-    update(t, dt) {
+    update(t, dt, camera) {
       fridge.update(t, dt);
+      const faceCam = (o, p) => { if (camera) o.rotation.y = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); };
+      for (const ty of Object.values(toys)) {
+        if (ty.inChest || ty.held) continue;
+        ty.mesh.position.copy(ty.pos);
+        if (ty.spin > 0) { ty.spin = Math.max(0, ty.spin - dt); ty.mesh.rotation.y += dt * 14 * Math.min(1, ty.spin); ty.mesh.rotation.z = Math.sin(t * 9) * 0.06 * (1 - Math.min(1, ty.spin)); }
+        else { faceCam(ty.mesh, ty.pos); ty.mesh.rotation.z = 0; }
+      }
+      for (const f of flowers) if (f.grow < 1) { f.grow = Math.min(1, f.grow + dt * 0.7); const k = f.grow < 1 ? 1 - (1 - f.grow) ** 3 : 1; f.g.scale.setScalar(Math.max(0.01, k)); f.m.scale.copy(f.g.scale); }
       chest.update(dt);
       updateBall(dt);
       for (const it of items) {
@@ -269,7 +322,7 @@ export function createProps(world, mirror, obstacles) {
           it.mesh.rotation.y += dt * 1.2;
         } else {
           it.mesh.position.copy(it.pos);
-          it.mesh.rotation.y = (it.spin % 1 - 0.5) * 0.5; // de frente para a câmera: o pixel art aparece
+          if (camera) faceCam(it.mesh, it.pos); else it.mesh.rotation.y = (it.spin % 1 - 0.5) * 0.5; // de frente para a câmera: o pixel art aparece
         }
       }
     },
@@ -279,10 +332,18 @@ export function createProps(world, mirror, obstacles) {
         items: items.filter((i) => i.state === 'rest').map((i) => ({ kind: 'leftover', food: i.food, x: +i.pos.x.toFixed(2), z: +i.pos.z.toFixed(2) })),
         ballOut: !ball.inChest,
         ball: ball.inChest ? null : { x: +ball.pos.x.toFixed(2), z: +ball.pos.z.toFixed(2) },
+        toys: Object.values(toys).filter((t) => !t.inChest).map((t) => ({ kind: t.kind, x: +t.pos.x.toFixed(2), z: +t.pos.z.toFixed(2) })),
+        flowers: flowers.map((f) => ({ x: +f.x.toFixed(2), z: +f.z.toFixed(2), c: f.c })),
       };
     },
     restore(w) {
       for (const i of w?.items || []) if (FOODS[i.food]) spawnItem(i.food, 'rest', i.x, i.z);
+      for (const ty of w?.toys || []) {
+        const it = toys[ty.kind]; if (!it) continue;
+        it.inChest = false; it.mesh.visible = true; it.lastPlay = performance.now() - 60_000;
+        it.pos.set(ty.x, groundHeight(ty.x, ty.z), ty.z);
+      }
+      for (const f of w?.flowers || []) addFlower(f.x, f.z, f.c, true);
       if (w?.ballOut && w.ball) {
         ball.inChest = false; ball.mesh.visible = true; ball.lastPlay = performance.now() - 60_000; // já estava largada
         ball.pos.set(w.ball.x, groundHeight(w.ball.x, w.ball.z) + ball.R, w.ball.z); ball.vel.set(0, 0, 0);

@@ -11,7 +11,40 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
-## v5.2 — proporções, bateria e status (atual)
+## v5.3 — revisão final da versão (atual)
+
+- **Corpo:**
+  - alças da mochila nas laterais do tronco;
+  - ombro dentro do corpo, sob a alça, sem a manga aberta aparecendo;
+  - cotovelo com articulação visível.
+- **Movimentos revistos nos vídeos:** os gestos vêm do cotovelo.
+  - aceno: antebraço em pé, a mão balança;
+  - ideia: dedo ao lado da cabeça;
+  - apontar, apresentar, vitória com punhos para cima, abraço;
+  - relógio na frente do visor;
+  - braços colados ao andar.
+- **Cenário:**
+  - grama nova, com lâminas em tons variados e vento;
+  - a grama amassa sob os pés, e cada passo deixa uma marca que volta em ~1 s;
+  - mar com ondulações e brilho;
+  - maré que sobe e desce sobre uma faixa de areia, com espuma;
+  - +5 árvores e 4 arbustos com flores.
+- **Câmera:** pinça ou rolagem do mouse afasta (o mais perto é a escala normal). Arrastar no mar gira em volta da ilha; na ilha, o toque continua sendo para interagir.
+- **Baú (Brincar ou tocar no baú):**
+  - bola;
+  - ukulele: música e dança;
+  - bolhas de sabão;
+  - pião: gira, e o Fiki torce;
+  - telescópio: curiosidades do espaço;
+  - regador: nasce uma flor.
+
+  Brinquedos parados fora do baú contam como bagunça. "Guardar tudo" e a lixeira mandam o Fiki guardar.
+- **Quiz do Fiki (Conversar):** 50 perguntas de 3 opções sobre animais, espaço, Terra, comidas do Brasil, Espanha e Canadá, tecnologia e história da tecnologia, em rodadas de 5.
+  - Errou: marca e pede para tentar de novo.
+  - Errou duas vezes: mostra a certa com uma explicação curta.
+  - Acertou: festa.
+
+## v5.2 — proporções, bateria e status
 
 - Fiki mais baixo e encorpado: cabeça encostada na gola, pernas mais curtas, tronco mais largo, ombros sob as alças largas da mochila (ajuste em `adjustProportions`, em `src/fiki/fikiRig.js`; falta levar ao script do Blender).
 - Olhos felizes um pouco menores.

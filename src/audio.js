@@ -65,4 +65,10 @@ export const sfx = {
   tummy() { tone({ f: 120, f2: 90, d: 0.35, type: 'sine', v: 0.5, vib: 18 }); },
   sparkle() { [1568, 2093, 2637].forEach((f, i) => tone({ f, t: i * 0.05, d: 0.12, v: 0.18 })); },
   charge() { tone({ f: 600, f2: 900, d: 0.12, type: 'sine', v: 0.25 }); },
+  // v5.3: brinquedos
+  melody() { [523, 659, 784, 659, 698, 880, 784, 659, 587, 659, 523, 784, 1046].forEach((f, i) => tone({ f, t: i * 0.26, d: 0.32, type: 'triangle', v: 0.32 })); },
+  whirl() { tone({ f: 300, f2: 900, d: 0.6, type: 'sine', v: 0.22, vib: 30 }); tone({ f: 900, f2: 500, t: 0.6, d: 1.2, type: 'sine', v: 0.14, vib: 40 }); },
+  water() { for (let i = 0; i < 8; i++) noise({ t: i * 0.12, d: 0.1, v: 0.25, freq: 2400 + Math.random() * 1200 }); },
+  right() { [784, 988, 1175, 1568].forEach((f, i) => tone({ f, t: i * 0.08, d: 0.16, type: 'triangle', v: 0.32 })); },
+  wrong() { tone({ f: 330, f2: 260, d: 0.22, type: 'sine', v: 0.3 }); },
 };

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createIsland, groundHeight, ISLAND_RADIUS } from '../world/island.js';
 import { createProps } from '../world/props.js';
 import { FOODS } from '../world/pixel.js';
+import { TOYS, SKY_FACTS } from '../world/toys.js';
 import { buildFiki, applyGLB, HIPS_Y } from './fikiRig.js';
 import { GLTFLoader } from '../../vendor/three/addons/GLTFLoader.js';
 import { createFace } from './face3d.js';
@@ -19,7 +20,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 // ---------- clipes de gesto (procedurais; no GLB viram clipes do Blender) ----------
 // Cada clipe: duração (s) e função que soma deslocamentos na pose (u = 0..1).
 const CLIPS = {
-  pet: [1.0, (u, P) => { const b = bump(u); P.headRoll += 0.28 * b; P.headPitch += 0.08 * b; P.squash += 0.05 * b; }],
+  pet: [1.1, (u, P) => { const b = bump(u); P.headRoll += 0.28 * b; P.headPitch += 0.08 * b; P.squash += 0.05 * b; P.hug += 0.6 * b; }],
   jump: [1.0, (u, P) => {
     if (u < 0.18) P.squash += 0.1 * bump(u / 0.18);
     else if (u < 0.72) { const a = (u - 0.18) / 0.54; P.lift += 0.42 * bump(a); P.legTuck += 0.5 * bump(a); P.armsUp += 1.6 * bump(a); }
@@ -33,20 +34,33 @@ const CLIPS = {
     P.step += w * 0.35;
   }],
   chew: [1.1, (u, P) => { P.handToMouth += bump(u); P.headPitch += 0.08 * Math.sin(u * Math.PI * 6); P.squash += 0.02 * Math.sin(u * Math.PI * 6); }],
-  straighten: [1.2, (u, P) => { const b = bump(u); P.stretch += 0.05 * b; P.armRUp += 2.7 * b; P.headPitch -= 0.18 * b; }],
+  // ideia (v05/v02): endireita, antebraço sobe com o dedo ao lado da cabeça, olhar para cima
+  straighten: [1.4, (u, P) => { const b = ease(Math.min(1, u * 3)) * (1 - ease(Math.max(0, (u - 0.75) / 0.25))); P.stretch += 0.05 * b; P.ideaR += b; P.headPitch -= 0.16 * b; P.headRoll -= 0.06 * b; }],
   hop: [0.5, (u, P) => { P.lift += 0.16 * bump(u); P.squash += u < 0.2 ? 0.06 * bump(u / 0.2) : 0; }],
-  victory: [1.0, (u, P) => { const h = (u * 2) % 1; P.lift += 0.18 * bump(h); P.armsUp += 2.4 * bump(u); }],
-  yawn: [1.5, (u, P) => { const b = bump(u); P.armsUp += 2.6 * b; P.headPitch -= 0.3 * b; P.stretch += 0.04 * b; }],
+  // vitória: pulinhos com os punhos para cima (cotovelos dobrados, em V)
+  victory: [1.1, (u, P) => { const h = (u * 2) % 1; P.lift += 0.16 * bump(h); P.cheer += bump(u); }],
+  yawn: [1.6, (u, P) => { const b = bump(u); P.stretchUp += b; P.headPitch -= 0.3 * b; P.stretch += 0.04 * b; }],
   wobble: [0.8, (u, P) => { P.sway += 0.08 * Math.sin(u * Math.PI * 4); P.handBelly += bump(u); }],
   tilt: [1.2, (u, P) => { const b = bump(u); P.headRoll += 0.3 * b; P.headYaw += 0.25 * b; }],
-  wake: [1.1, (u, P) => { const b = bump(u); P.armsUp += 2.2 * b; P.stretch += 0.05 * b; }],
-  wave: [1.6, (u, P) => { const b = bump(u); P.armRUp += 2.5 * b; P.waveWiggle += b; P.headRoll += 0.1 * b; }],
+  wake: [1.3, (u, P) => { const b = bump(u); P.stretchUp += b; P.stretch += 0.05 * b; }],
+  // aceno (v03/v06): braço abre de lado, antebraço em pé, a mão balança no cotovelo
+  wave: [1.8, (u, P) => { const b = ease(Math.min(1, u * 4)) * (1 - ease(Math.max(0, (u - 0.8) / 0.2))); P.waveR += b; P.waveWiggle += b; P.headRoll += 0.1 * b; }],
   watch: [1.4, (u, P) => { const b = bump(u); P.watchUp += b; P.headPitch += 0.28 * b; P.headYaw += 0.25 * b; }],
   kick: [0.7, (u, P) => { const k = u < 0.4 ? -0.6 * bump(u / 0.4 * 0.5) : -0.3 + 1.6 * bump((u - 0.4) / 0.6); P.kick += k; P.lift += 0.05 * bump(u); P.armsOut += 0.4 * bump(u); }],
   pickup: [0.8, (u, P) => { const b = bump(u); P.bend += b; P.armRDown += b; }],
   drop: [0.7, (u, P) => { const b = bump(u); P.bend += 0.7 * b; P.armRDown += b; }],
   absorb: [1.4, (u, P) => { const b = bump(u); P.handToMouth += 0.8 * b; P.headPitch -= 0.12 * b; P.squash += 0.02 * Math.sin(u * Math.PI * 8); }],
+  // brinquedos (v5.3)
+  blow: [1.6, (u, P) => { const b = bump(u); P.handToMouth += 0.85 * b; P.headPitch -= 0.12 * b; P.squash += 0.03 * Math.sin(u * Math.PI * 6); }],
+  peek: [2.4, (u, P) => { const b = ease(Math.min(1, u * 3)) * (1 - ease(Math.max(0, (u - 0.8) / 0.2))); P.bend += 0.35 * b; P.headPitch -= 0.45 * b; P.armRDown += 0.4 * b; }],
+  pour: [1.8, (u, P) => { const b = ease(Math.min(1, u * 3)) * (1 - ease(Math.max(0, (u - 0.8) / 0.2))); P.pointR += 0.55 * b; P.bend += 0.25 * b; P.headPitch += 0.15 * b; }],
+  strum: [2.2, (u, P) => { const w = Math.sin(u * Math.PI * 8); P.sway += 0.07 * w; P.headRoll += 0.12 * w; P.lift += 0.025 * Math.abs(w); P.hug += 0.55 * bump(u); P.step += w * 0.2; }],
   look: [2.2, (u, P) => { P.headYaw += Math.sin(u * Math.PI * 2) * 0.7; P.headPitch -= 0.05 * bump(u); }],
+  // apontar (v02/v03): braço à frente e de lado, antebraço quase reto
+  point: [1.6, (u, P) => { const b = ease(Math.min(1, u * 4)) * (1 - ease(Math.max(0, (u - 0.8) / 0.2))); P.pointR += b; P.headYaw -= 0.25 * b; }],
+  // apresentar (v05, fim): abre o braço com a palma para cima
+  present: [1.5, (u, P) => { const b = bump(u); P.presentL += b; P.headRoll += 0.08 * b; }],
+  hug: [1.2, (u, P) => { const b = bump(u); P.hug += b; P.squash += 0.04 * b; P.headRoll += 0.2 * b; }],
 };
 
 export async function createFiki3D({ mount, reducedMotion = false, worldState = null }) {
@@ -156,6 +170,8 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   const camPos = new THREE.Vector3(0, 1.6, 6);
   const camLook = new THREE.Vector3(0, 0.9, 0);
   let parallaxX = 0, parallaxY = 0;
+  let zoomK = 1, zoomT = 1, orbit = 0, orbitT = 0;
+  const ZOOM_MAX = 2.4, UP = new THREE.Vector3(0, 1, 0), camOff = new THREE.Vector3();
   function updateCamera(dt, snap = false) {
     const portrait = camera.aspect < 0.8;
     const fov = portrait ? 52 : 40;
@@ -171,7 +187,12 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     camLook.x += (pos.x * 0.45 - camLook.x) * k;
     camLook.y += ((portrait ? 0.55 : 0.7) - camLook.y) * k;
     camLook.z += (pos.z * 0.5 - 0.35 - camLook.z) * k;
-    camera.position.copy(camPos);
+    // v5.3: zoom do jogador (só para longe: o mais perto é a escala normal do jogo) e giro em volta da ilha
+    zoomK += (zoomT - zoomK) * (snap ? 1 : Math.min(1, dt * 7));
+    orbit += (orbitT - orbit) * (snap ? 1 : Math.min(1, dt * 7));
+    camOff.copy(camPos).sub(camLook).multiplyScalar(zoomK).applyAxisAngle(UP, orbit);
+    camOff.y += (zoomK - 1) * 0.6;
+    camera.position.copy(camLook).add(camOff);
     camera.lookAt(camLook);
   }
 
@@ -195,7 +216,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     else if (r < 0.55) { brain = { mode: 'busy' }; runClip('look').then(() => (brain = { mode: 'idle', until: t + rnd(1, 3) })); }
     else if (r < 0.76) { brain = { mode: 'gaze', until: t + rnd(1.8, 3) }; headingTarget = camYaw(); }
     else if (r < 0.88) { brain = { mode: 'busy' }; turnToCamera().then(() => runClip('wave')).then(() => (brain = { mode: 'idle', until: t + rnd(2, 4) })); }
-    else { brain = { mode: 'busy' }; runClip(Math.random() < 0.5 ? 'hop' : 'tilt').then(() => (brain = { mode: 'idle', until: t + rnd(2, 4) })); }
+    else { brain = { mode: 'busy' }; runClip(['hop', 'tilt', 'point', 'present', 'straighten'][Math.floor(Math.random() * 5)]).then(() => (brain = { mode: 'idle', until: t + rnd(2, 4) })); }
   }
 
   function updateBrain(t, dt) {
@@ -246,6 +267,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     J.socketR.getWorldPosition(socketWorld);
     // o mundo é o grupo "world" da ilha (sem transformação), então mundo = local
     if (held.type === 'ball') { props.ball.pos.copy(socketWorld); props.ball.pos.y += 0.06; props.ball.mesh.position.copy(props.ball.pos); }
+    else if (held.type === 'toy') { held.ref.mesh.position.copy(socketWorld); held.ref.mesh.position.y -= 0.2; held.ref.mesh.rotation.set(0, heading, 0); }
     else { held.ref.mesh.position.copy(socketWorld); held.ref.mesh.position.y -= 0.18; held.ref.mesh.rotation.y = heading; }
   }
   function grab(type, ref) {
@@ -262,6 +284,8 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     hooks.onWorld();
   }
   const ahead = (d = 0.4) => ({ x: pos.x + Math.sin(heading) * d, z: pos.z + Math.cos(heading) * d });
+  // ao lado (direita do Fiki), um pouco à frente: o brinquedo fica à vista sem tampar o Fiki
+  const beside = (d = 0.48, f = 0.12) => ({ x: pos.x - Math.cos(heading) * d + Math.sin(heading) * f, z: pos.z + Math.sin(heading) * d + Math.cos(heading) * f });
   const endTask = (tok) => { if (tok === taskToken && !sleeping) brain = { mode: 'idle', until: t + rnd(2, 4) }; };
 
   // feixe Tron 3D (relógio → visor da geladeira)
@@ -413,6 +437,184 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     endTask(tok);
   }
 
+  // ---------- partículas 3D (notas, bolhas, gotas, estrelinhas) ----------
+  const fxTex = {};
+  function fxTexture(kind) {
+    if (fxTex[kind]) return fxTex[kind];
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+    if (kind === 'note') { x.fillStyle = '#b48cff'; x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('♪', 32, 34); }
+    if (kind === 'bubble') {
+      const g = x.createRadialGradient(26, 24, 2, 32, 32, 30);
+      g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.25, 'rgba(255,255,255,.1)'); g.addColorStop(0.8, 'rgba(160,220,255,.25)'); g.addColorStop(0.92, 'rgba(255,140,230,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
+    }
+    if (kind === 'drop') { x.fillStyle = '#5fe3ff'; x.beginPath(); x.moveTo(32, 6); x.quadraticCurveTo(54, 40, 32, 58); x.quadraticCurveTo(10, 40, 32, 6); x.fill(); }
+    if (kind === 'star') { x.fillStyle = '#fff3a8'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 11 : 28, a = -Math.PI / 2 + i * Math.PI / 5; x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } x.fill(); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return (fxTex[kind] = t);
+  }
+  const parts = [];
+  function puff(kind, from, n, opt = {}) {
+    for (let i = 0; i < n; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture(kind), transparent: true, depthWrite: false }));
+      const size = (opt.size || 0.12) * (0.7 + Math.random() * 0.6);
+      sp.scale.setScalar(size);
+      sp.position.copy(from).add(new THREE.Vector3((Math.random() - 0.5) * (opt.spread || 0.2), Math.random() * 0.1, (Math.random() - 0.5) * (opt.spread || 0.2)));
+      island.world.add(sp);
+      parts.push({ sp, vel: new THREE.Vector3((Math.random() - 0.5) * (opt.vx || 0.3), opt.vy ?? 0.5, (Math.random() - 0.5) * (opt.vx || 0.3) + (opt.vz || 0)),
+        g: opt.g || 0, life: (opt.life || 1.6) * (0.8 + Math.random() * 0.4), age: -i * (opt.stagger || 0.08), size, wob: Math.random() * 6, pop: opt.pop });
+    }
+  }
+  function updateParts(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.age += dt;
+      if (p.age < 0) { p.sp.visible = false; continue; }
+      p.sp.visible = true;
+      p.vel.y -= p.g * dt;
+      p.sp.position.addScaledVector(p.vel, dt);
+      p.sp.position.x += Math.sin(p.age * 3 + p.wob) * 0.003;
+      const k = p.age / p.life;
+      p.sp.material.opacity = k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2;
+      if (k >= 1) { if (p.pop) hooks.sfx('pop'); island.world.remove(p.sp); p.sp.material.dispose(); parts.splice(i, 1); }
+    }
+  }
+  const headFront = () => { const v = new THREE.Vector3(); J.head.localToWorld(v.set(0, 0.3, 0.45)); return v; };
+
+  // ---------- brinquedos do baú ----------
+  // Pega no baú (ou onde estiver na ilha), vai para um lugar à vista, brinca e deixa no chão do lado.
+  function playSpot() {
+    for (let i = 0; i < 30; i++) {
+      const x = rnd(-0.9, 0.9), z = rnd(0.1, 1.0);
+      if (!blocked(x, z) && inIsland(x, z)) return { x, z };
+    }
+    return { x: 0, z: 0.5 };
+  }
+  async function fetchToy(kind, tok) {
+    const toy = props.toys[kind];
+    if (held && held.ref !== toy) release(ahead().x, ahead().z);
+    if (toy.inChest) {
+      const cf = props.chestFront();
+      await goTo(cf.x, cf.z, 0.2); if (tok !== taskToken) return false;
+      await faceTo(props.chest.group.position.x, props.chest.group.position.z);
+      props.chest.setOpen(true); hooks.sfx('wake');
+      await wait(350); if (tok !== taskToken) return false;
+      props.toyOut(kind);
+      await runClip('pickup');
+      grab('toy', toy);
+      props.chest.setOpen(false);
+    } else if (held?.ref !== toy) {
+      await goTo(toy.pos.x, toy.pos.z, 0.35); if (tok !== taskToken) return false;
+      await faceTo(toy.pos.x, toy.pos.z);
+      await runClip('pickup'); if (tok !== taskToken) return false;
+      grab('toy', toy);
+    }
+    return true;
+  }
+  async function useToy(kind) {
+    if (kind === 'ball') return props.ball.inChest ? openChest() : playBall();
+    const tok = ++taskToken;
+    const toy = props.toys[kind];
+    if (!(await fetchToy(kind, tok))) return;
+    const sp = playSpot();
+    await goTo(sp.x, sp.z, 0.12); if (tok !== taskToken) return;
+    await turnToCamera(); if (tok !== taskToken) return;
+    toy.lastPlay = performance.now();
+    if (kind === 'uke') {
+      expr = 'playing'; face.set({ expr, mouth: 'open' });
+      hooks.sfx('melody');
+      const notes = setInterval(() => puff('note', headFront().add(new THREE.Vector3(0.15, -0.2, 0)), 1, { vy: 0.45, vx: 0.4, life: 1.6, size: 0.16 }), 260);
+      await runClip('strum'); await runClip('strum');
+      clearInterval(notes);
+      hooks.change({ happiness: 14, battery: -3 });
+    } else if (kind === 'bubbles') {
+      expr = 'happy'; face.set({ expr, mouth: 'o' });
+      for (let k = 0; k < 3 && tok === taskToken; k++) {
+        const c = runClip('blow');
+        await wait(500);
+        puff('bubble', headFront(), 5, { vy: 0.32, vx: 0.5, vz: 0.25, life: 3.2, size: 0.16, stagger: 0.15, pop: true });
+        hooks.sfx('sparkle');
+        await c;
+      }
+      hooks.change({ happiness: 12, battery: -2 });
+    } else if (kind === 'top') {
+      const a = beside(0.5);
+      await runClip('drop');
+      release(a.x, a.z);
+      toy.spin = 5; hooks.sfx('whirl');
+      expr = 'playing'; face.set({ expr, mouth: 'open' });
+      await wait(900); if (tok !== taskToken) return;
+      await runClip('victory'); await runClip('tilt');
+      await wait(1500);
+      hooks.change({ happiness: 10, battery: -2 });
+    } else if (kind === 'scope') {
+      const a = beside(0.42, 0.05);
+      await runClip('drop');
+      release(a.x, a.z);
+      await faceTo(a.x, a.z);
+      expr = 'curious'; face.set({ expr, mouth: null });
+      const pk = runClip('peek');
+      puff('star', new THREE.Vector3(a.x, groundHeight(a.x, a.z) + 1.1, a.z), 6, { vy: 0.15, vx: 0.6, life: 2.2, size: 0.12, stagger: 0.2 });
+      hooks.sfx('sparkle');
+      await pk;
+      expr = 'happy'; face.set({ expr, mouth: null });
+      await turnToCamera();
+      hooks.say(SKY_FACTS[Math.floor(Math.random() * SKY_FACTS.length)], 4200);
+      hooks.change({ happiness: 8, battery: -1 });
+    } else if (kind === 'can') {
+      expr = 'happy'; face.set({ expr, mouth: null });
+      const spot = ahead(0.55);
+      const c = runClip('pour');
+      await wait(450);
+      hooks.sfx('water');
+      const drops = setInterval(() => { const sp2 = J.socketR.getWorldPosition(new THREE.Vector3()); sp2.y -= 0.1; puff('drop', sp2.add(new THREE.Vector3(Math.sin(heading) * 0.15, 0, Math.cos(heading) * 0.15)), 2, { vy: -0.2, vx: 0.15, g: 3, life: 0.5, size: 0.06 }); }, 90);
+      await c;
+      clearInterval(drops);
+      props.addFlower(spot.x, spot.z);
+      hooks.sfx('sparkle');
+      await wait(900);
+      await runClip('hop');
+      hooks.say('Nasceu uma flor!', 1800);
+      hooks.change({ happiness: 8, tidy: 6, battery: -2 });
+    }
+    if (tok !== taskToken) return;
+    if (held?.ref === toy) { const sd = beside(0.45, 0.05); release(sd.x, sd.z); }
+    toy.lastPlay = performance.now();
+    expr = 'happy'; face.set({ expr, mouth: null });
+    hooks.onWorld();
+    endTask(tok);
+  }
+  // guarda um brinquedo (ou todos) de volta no baú
+  async function storeToy(kind, tok) {
+    const toy = props.toys[kind];
+    if (toy.inChest) return true;
+    if (held?.ref !== toy) {
+      if (held) release(ahead().x, ahead().z);
+      await goTo(toy.pos.x, toy.pos.z, 0.35); if (tok !== taskToken) return false;
+      await faceTo(toy.pos.x, toy.pos.z);
+      await runClip('pickup'); if (tok !== taskToken) return false;
+      grab('toy', toy);
+    }
+    const cf = props.chestFront();
+    await goTo(cf.x, cf.z, 0.2); if (tok !== taskToken) return false;
+    await faceTo(props.chest.group.position.x, props.chest.group.position.z);
+    props.chest.setOpen(true);
+    await wait(300);
+    await runClip('drop');
+    held = null; props.toyToChest(kind);
+    hooks.sfx('ding'); hooks.change({ tidy: 6 });
+    await wait(250); props.chest.setOpen(false);
+    hooks.onWorld();
+    return true;
+  }
+  async function storeAll() {
+    const tok = ++taskToken;
+    for (const k of props.toysOut()) { if (!(await storeToy(k, tok))) return; }
+    if (!props.ball.inChest) return openChest();   // a rotina da bola busca, guarda e encerra
+    hooks.say('Tudo guardadinho!', 1600);
+    endTask(tok);
+  }
+
   async function pickItem(item) {
     const tok = ++taskToken;
     if (held && held.ref !== item) release(ahead().x, ahead().z);
@@ -453,7 +655,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   const resetP = () => Object.assign(P, {
     headYaw: 0, headPitch: 0, headRoll: 0, squash: 0, stretch: 0, lift: 0, legTuck: 0, armsUp: 0, armsOut: 0,
     armLUp: 0, armRUp: 0, sway: 0, yawOffset: 0, handToMouth: 0, handBelly: 0, waveWiggle: 0, step: 0,
-    watchUp: 0, kick: 0, bend: 0, armRDown: 0,
+    watchUp: 0, kick: 0, bend: 0, armRDown: 0, ideaR: 0, waveR: 0, pointR: 0, presentL: 0, cheer: 0, stretchUp: 0, hug: 0,
   });
 
   let blinkT = 0, nextBlink = 2.5, faceLook = { x: 0, y: 0 }, lookT = { x: 0, y: 0 };
@@ -509,25 +711,47 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     J.legL.rotation.x = s * 0.55 * w - sit * 1.45 - P.legTuck + step;
     J.legR.rotation.x = -s * 0.55 * w - sit * 1.45 - P.legTuck - step;
 
-    // braços (z = abrir/levantar de lado, x = para frente/trás)
-    const restL = J.armL.userData.rest, restR = J.armR.userData.rest;
-    const up = P.armsUp;
-    J.armL.rotation.set(-s * 0.4 * w - sit * 0.5, 0, restL.z + (up + P.armLUp) * 1 + P.armsOut);
-    J.armR.rotation.set(s * 0.4 * w - sit * 0.5, 0, restR.z - (up + P.armRUp) - P.armsOut);
-    if (P.waveWiggle) J.armR.rotation.z += Math.sin(t * 14) * 0.3 * P.waveWiggle;
-    if (P.handToMouth) { J.armR.rotation.x -= 2.1 * P.handToMouth; J.armR.rotation.z += 0.55 * P.handToMouth; }
-    if (P.handBelly) { J.armR.rotation.x -= 0.9 * P.handBelly; J.armR.rotation.z += 0.45 * P.handBelly; }
-    if (P.watchUp) { J.armL.rotation.x -= 1.55 * P.watchUp; J.armL.rotation.z -= 0.9 * P.watchUp; }
-    if (held) { J.armR.rotation.x -= 0.95; J.armR.rotation.z += 0.25; }
-    if (P.armRDown) { J.armR.rotation.x -= 0.6 * P.armRDown; }
+    // braços (v5.3, revistos nos vídeos): o ombro fica dentro do tronco, sob a alça da mochila;
+    // os gestos vêm do cotovelo. Ângulos: ux = braço para frente(−)/trás(+), uz = abrir de lado,
+    // fx = dobrar o cotovelo para a frente(−), fz = dobrar o cotovelo de lado.
+    const arm = { L: { ux: 0, uz: 0.07, fx: -0.16, fz: 0 }, R: { ux: 0, uz: 0.07, fx: -0.16, fz: 0 } };
+    const add = (a, ux, uz, fx, fz, k = 1) => { a.ux += ux * k; a.uz += uz * k; a.fx += fx * k; a.fz += fz * k; };
+    // andar: braços colados ao corpo, balanço curto do ombro, cotovelo meio dobrado
+    add(arm.L, -s * 0.38, 0.02, -0.18 - 0.12 * Math.max(0, s), 0, w);
+    add(arm.R, s * 0.38, 0.02, -0.18 - 0.12 * Math.max(0, -s), 0, w);
+    add(arm.L, -0.5, 0.05, -0.3, 0, sit); add(arm.R, -0.5, 0.05, -0.3, 0, sit);
+    add(arm.L, 0, 0.5, -0.2, 0, P.armsOut); add(arm.R, 0, 0.5, -0.2, 0, P.armsOut);
+    // pulo/dança antigos: braços sobem de lado com o cotovelo dobrado
+    add(arm.L, 0, 1.0, 0, 0.7, P.armsUp / 2); add(arm.R, 0, 1.0, 0, 0.7, P.armsUp / 2);
+    add(arm.L, -0.2, 0.9, -0.6, 0.5, Math.min(1, P.armLUp / 1.8)); add(arm.R, -0.2, 0.9, -0.6, 0.5, Math.min(1, P.armRUp / 1.8));
+    // ideia: braço levemente à frente, antebraço em pé com o dedo ao lado da cabeça
+    add(arm.R, -0.55, 0.28, -2.35, 0.15, P.ideaR);
+    // aceno: abre de lado e o antebraço fica em pé; a mão balança no cotovelo
+    add(arm.R, -0.15, 1.2, -0.15, 1.55 + Math.sin(t * 13) * 0.32 * P.waveWiggle, P.waveR);
+    // apontar: braço à frente e de lado, antebraço quase reto
+    add(arm.R, -1.15, 0.45, -0.15, 0, P.pointR);
+    // apresentar: abre o braço com a palma para cima
+    add(arm.L, -0.55, 0.75, -0.75, 0.2, P.presentL);
+    // vitória: punhos para cima em V; espreguiçar: braços bem para cima
+    add(arm.L, -0.15, 1.0, -0.25, 1.6, P.cheer); add(arm.R, -0.15, 1.0, -0.25, 1.6, P.cheer);
+    add(arm.L, 0, 2.55, 0, 0.3, P.stretchUp); add(arm.R, 0, 2.55, 0, 0.3, P.stretchUp);
+    // abraço/carinho: mãos se juntam no peito
+    add(arm.L, -0.65, -0.12, -1.2, -0.35, P.hug); add(arm.R, -0.65, -0.12, -1.2, -0.35, P.hug);
+    // comer: a mão vai até o visor; barriga: mão na barriga
+    add(arm.R, -0.75, -0.15, -1.75, -0.2, P.handToMouth);
+    add(arm.R, -0.3, -0.18, -1.35, -0.25, P.handBelly);
+    // relógio (braço esquerdo): antebraço na frente do visor, mostrador virado para o rosto
+    add(arm.L, -0.72, -0.1, -1.6, -0.35, P.watchUp);
+    // segurando algo: antebraço para a frente, cotovelo junto ao corpo
+    if (held) add(arm.R, -0.35, 0.05, -1.15, 0);
+    // pegar do chão: braço desce à frente
+    add(arm.R, -0.85, 0.08, -0.1, 0, P.armRDown);
+    J.armL.rotation.set(arm.L.ux, 0, arm.L.uz);
+    J.armR.rotation.set(arm.R.ux, 0, -arm.R.uz);
+    J.forearmL.rotation.set(arm.L.fx, 0, arm.L.fz);
+    J.forearmR.rotation.set(arm.R.fx, 0, -arm.R.fz);
     if (P.bend) { J.chest.rotation.x += 0.45 * P.bend; J.hips.position.y -= 0.06 * P.bend; J.head.rotation.x += 0.25 * P.bend; }
     if (P.kick) { J.legR.rotation.x -= P.kick; }
-
-    // cotovelos (v5): leve dobra natural, mais nos gestos de mão
-    const bendR = 0.18 + 0.25 * w + 1.1 * P.handToMouth + 0.7 * P.handBelly + (held ? 0.9 : 0) + 0.6 * P.armRUp * 0.3 + 0.3 * P.armRDown;
-    const bendL = 0.18 + 0.25 * w + 1.25 * P.watchUp + 0.6 * P.armLUp * 0.3;
-    J.forearmR.rotation.set(-bendR, 0, P.waveWiggle ? Math.sin(t * 14) * 0.35 * P.waveWiggle : 0);
-    J.forearmL.rotation.set(-bendL, 0, 0);
 
     // cabeça: olhar com atraso (gaze first)
     headYaw += (headYawT - headYaw) * Math.min(1, dt * 6);
@@ -575,6 +799,21 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     face.update();
   }
 
+  // ---------- pés na grama: amassa embaixo dos pés; cada passo deixa uma marca que volta em ~1 s ----------
+  const fL = new THREE.Vector3(), fR = new THREE.Vector3();
+  let lastStep = 0;
+  function feet(t) {
+    J.legL.getWorldPosition(fL); J.legR.getWorldPosition(fR);
+    const fwX = Math.sin(heading) * 0.04, fwZ = Math.cos(heading) * 0.04;
+    const onGround = P.lift < 0.03 ? 1 : 0;
+    island.setFeet(fL.x + fwX, fL.z + fwZ, onGround, fR.x + fwX, fR.z + fwZ, onGround);
+    const step = Math.floor(walkPhase / Math.PI);
+    if (step !== lastStep) {
+      lastStep = step;
+      if (speed > 0.05) { const f = step % 2 ? fL : fR; island.footprint(f.x + fwX, f.z + fwZ, t); }
+    }
+  }
+
   // ---------- loop ----------
   const clock = new THREE.Timer();
   let raf = 0, t = 0, frames = 0, fpsAcc = 0, fps = 60, onFrame = [];
@@ -585,11 +824,13 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     t += dt;
     updateBrain(t, dt);
     pose(t, dt);
+    feet(t);
     updateCamera(dt);
     island.update(t, dt, camera, renderer);
-    props.update(t, dt);
+    props.update(t, dt, camera);
     updateHeld();
     updateBeams(dt);
+    updateParts(dt);
     const dk = island.darkness();
     const lk = (sleeping ? 0.15 : 1) * (1 - offK); lamp.intensity = 14 * dk * lk; glow.intensity = 1.2 * dk * (1 - offK); beam.material.uniforms.k.value = dk * lk; beam.visible = dk * lk > 0.02;
     for (let i = 0; i < srcNodes.length; i++) {
@@ -619,13 +860,48 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   let down = null;
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+  // v5.3: dois dedos (pinça) ou rolagem do mouse = zoom; arrastar no MAR (fora da ilha) = girar a câmera.
+  // Arrastar em cima da ilha, do Fiki ou de objetos não gira, para não atrapalhar as interações.
+  const ptrs = new Map();
+  let pinch0 = null, orbitDrag = null;
+  const clampZ = (z) => Math.min(ZOOM_MAX, Math.max(1, z));
+  function landHit(e) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const tg = [island.ground, J.hit, props.chest.hit, props.chest.lidHit, props.fridge.hit, props.ball.mesh, ...props.items.map((i) => i.mesh), ...(props.toyMeshes?.() || [])];
+    return ray.intersectObjects(tg, false).length > 0;
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoomT };
+      orbitDrag = null; down = null;
+      return;
+    }
+    down = { x: e.clientX, y: e.clientY };
+    orbitDrag = landHit(e) ? null : { x: e.clientX, o: orbitT };
+  });
   canvas.addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
     parallaxX = ((e.clientX - r.left) / r.width - 0.5) * 2;
     parallaxY = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch0 && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()];
+      zoomT = clampZ(pinch0.z * pinch0.d / (Math.hypot(a.x - b.x, a.y - b.y) || 1));
+    } else if (orbitDrag) {
+      orbitT = orbitDrag.o - (e.clientX - orbitDrag.x) * 0.0065;
+      if (down && Math.abs(e.clientX - down.x) > 12) down = null;
+    }
   });
+  const endPtr = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null; if (!ptrs.size) orbitDrag = null; };
+  canvas.addEventListener('pointercancel', endPtr);
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomT = clampZ(zoomT * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
   canvas.addEventListener('pointerup', (e) => {
+    endPtr(e);
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { down = null; return; }
     down = null;
     const r = canvas.getBoundingClientRect();
@@ -637,7 +913,10 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     for (const it of props.items) {
       if (!it.held && ray.intersectObject(it.mesh, false).length) { pickItem(it); return; }
     }
-    if (ray.intersectObjects([props.chest.hit, props.chest.lidHit], false).length) { openChest(); return; }
+    for (const ty of Object.values(props.toys)) {
+      if (!ty.inChest && !ty.held && ray.intersectObject(ty.mesh, false).length) { hooks.playToy?.(ty.kind); return; }
+    }
+    if (ray.intersectObjects([props.chest.hit, props.chest.lidHit], false).length) { if (hooks.openToys) hooks.openToys(); else openChest(); return; }
     if (ray.intersectObject(props.fridge.hit, false).length || ray.intersectObject(props.fridge.screen, false).length) { hooks.openFood(); return; }
     const g = ray.intersectObject(island.ground, false)[0];
     if (g && inIsland(g.point.x, g.point.z) && !blocked(g.point.x, g.point.z)) {
@@ -664,7 +943,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
   }
 
-  const MOVE_MAP = { jump: 'jump', spin: 'spin', dance: 'dance', chew: 'chew', straighten: 'straighten', victory: 'victory', hop: 'hop', yawn: 'yawn', wobble: 'wobble', tilt: 'tilt', wake: 'wake', pet: 'pet', wave: 'wave' };
+  const MOVE_MAP = { jump: 'jump', spin: 'spin', dance: 'dance', chew: 'chew', straighten: 'straighten', victory: 'victory', hop: 'hop', yawn: 'yawn', wobble: 'wobble', tilt: 'tilt', wake: 'wake', pet: 'pet', wave: 'wave', point: 'point', present: 'present', hug: 'hug', idea: 'straighten' };
 
   return {
     kind: '3d',
@@ -685,6 +964,8 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
         brain = { mode: 'idle', until: t + 2.5 };
       }
     },
+    _dbg: () => ({ J, P, clip, powered, facingCamera, brain, sleeping }),
+    _clip(name) { brain = { mode: 'busy' }; speed = 0; return runClip(name); },
     async play(name) {
       // gesto pedido pela criança: para de passear, vira para a câmera e faz
       taskToken++;
@@ -700,6 +981,9 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     orderFood,
     playBall,
     openChest,
+    useToy,
+    storeAll,
+    toysOut: () => props.toysOut().concat(props.ball.inChest ? [] : ['ball']),
     ballOut: () => !props.ball.inChest,
     isBusy: () => brain.mode === 'task' || (brain.mode === 'walk' && !!brain.resolve),
     getMess: () => props.mess(),

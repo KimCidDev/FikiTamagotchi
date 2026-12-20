@@ -368,10 +368,10 @@ function bodyZ(x, y, side) {
   return side * d * (1 - k ** BODY_N) ** (1 / BODY_N);
 }
 function strapGeometry(sx) {
-  const x = sx * 0.172, out = 0.016, pts = [];
-  for (const y of [0.24, 0.34, 0.43, 0.49]) pts.push(new THREE.Vector3(x, y, bodyZ(x, y, -1) - out));
-  pts.push(new THREE.Vector3(x, 0.535, -0.05), new THREE.Vector3(x, 0.545, 0.03));
-  for (const y of [0.5, 0.44, 0.36, 0.27, 0.2]) pts.push(new THREE.Vector3(x, y, bodyZ(x, y, 1) + out));
+  const x = sx * 0.255, out = 0.016, pts = [];   // v5.3: alças nas laterais do tronco (marcação do Kim)
+  for (const y of [0.22, 0.32, 0.4, 0.45]) pts.push(new THREE.Vector3(x, y, bodyZ(x, y, -1) - out));
+  pts.push(new THREE.Vector3(x, 0.49, -0.07), new THREE.Vector3(x, 0.502, 0.0), new THREE.Vector3(x, 0.49, 0.07));
+  for (const y of [0.45, 0.39, 0.31, 0.23, 0.16]) pts.push(new THREE.Vector3(x, y, bodyZ(x, y, 1) + out));
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   // fita com largura sempre no eixo X (de lado) e espessura para fora do corpo
   const N = 64, hw = 0.037, ht = 0.012, X = new THREE.Vector3(1, 0, 0);
@@ -409,8 +409,23 @@ function adjustProportions({ J }) {
     if (/^strap/i.test(o.name)) { o.visible = false; continue; }      // alças finas do Blender → trocadas abaixo
     m.compose(o.position, o.quaternion, o.scale).premultiply(S).decompose(o.position, o.quaternion, o.scale);
   }
-  // ombros: mais baixos e para dentro, sob as alças
-  for (const [k, sx] of [['armL', 1], ['armR', -1]]) { J[k].position.x = sx * 0.285; J[k].position.y -= 0.05; }
+  // v5.3 ombros DENTRO do tronco, sob a alça da mochila: o pivô entra no corpo e uma bola de tecido
+  // (cor do moletom) fecha a boca da manga, então o braço gira sem mostrar o cilindro aberto.
+  // Cotovelo: outra bola de tecido no pivô do antebraço, para a dobra ficar contínua.
+  const hoodieMat = J.chest.children.find((o) => o.isMesh && /^hoodie/i.test(o.name) && !/hem|pocket/i.test(o.name))?.material
+    || new THREE.MeshStandardMaterial({ color: '#5a3196', roughness: 0.9 });
+  for (const [k, sx] of [['armL', 1], ['armR', -1]]) {
+    J[k].position.x = sx * 0.235; J[k].position.y -= 0.075;
+    // a manga de cima vem do Blender começando no ombro antigo: puxa para dentro junto com o pivô
+    for (const o of J[k].children) if (o.isMesh && /sleeve_?upper|sleeveupper/i.test(o.name)) o.position.x += sx * 0.012;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.088, 24, 16), hoodieMat);
+    cap.name = 'shoulder_cap'; cap.scale.set(1, 1.05, 0.95);
+    J[k].add(cap);
+    const fk = k === 'armL' ? 'forearmL' : 'forearmR';
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.076, 20, 14), hoodieMat);
+    elbow.name = 'elbow_cap';
+    J[fk].add(elbow);
+  }
   // pernas mais curtas: encolhe a perna a partir do quadril e sobe o tênis
   for (const k of ['legL', 'legR']) {
     const len = 0.33, kk = (len - PROP.legCut) / len;

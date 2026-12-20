@@ -2,6 +2,7 @@ import * as S from './state.js';
 import { sfx } from './audio.js';
 import { ICONS } from './icons.js';
 import { DIALOGUE, pickStart, pick } from './dialogue.js';
+import { QUIZ, QUIZ_CATS, QUIZ_RIGHT, QUIZ_WRONG, nextRound } from './quiz.js';
 import { FOODS, spriteCanvas } from './world/pixel.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -138,10 +139,11 @@ export function createGame({ fiki, fx, room, ui }) {
       S.change({ happiness: 8, battery: -2 });
       return settle(t, 300);
     }
-    if (fiki.ballOut?.() && Math.random() < 0.6) {
-      // 3D: com a bola fora do baú, brincar é jogar bola
-      S.change({ happiness: 4 });
-      fiki.playBall();
+    // 3D (v5.3): brincar abre o baú com os brinquedos; a criança escolhe
+    if (fiki.useToy) {
+      ui.refreshToys?.();
+      ui.openSheet('toys');
+      fiki.setExpression('curious'); sfx.hm();
       return;
     }
     const moves = ['jump', 'spin', 'dance'];
@@ -206,7 +208,92 @@ export function createGame({ fiki, fx, room, ui }) {
   function talk() {
     if (resting) { ensureAwake().then(talk); return; }
     begin();
-    showNode(pickStart({ hungry: S.get().hunger < 30 }));
+    fiki.setExpression('curious');
+    say('Bora conversar?', 1600);
+    ui.showTalk('Vamos jogar o Quiz do Fiki ou bater um papo?', [
+      { label: 'Quiz do Fiki!', onPick: () => startQuiz() },
+      { label: 'Bater papo', onPick: () => showNode(pickStart({ hungry: S.get().hunger < 30 })) },
+    ]);
+    ui.openSheet('talk');
+  }
+
+  // ---------- Quiz do Fiki (v5.3) ----------
+  // 5 perguntas por rodada. Errou: marca e pede para tentar de novo. Errou 2 vezes: mostra a certa e explica.
+  let quiz = null;
+  const rnd3 = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  function startQuiz() {
+    quiz = { round: nextRound(5), i: 0, score: 0 };
+    fiki.setExpression('curious');
+    sfx.sparkle();
+    askQuiz();
+  }
+  function askQuiz() {
+    if (!quiz) return;
+    const item = QUIZ[quiz.round[quiz.i]];
+    const order = rnd3([0, 1, 2]);
+    const st = { wrong: 0, done: false, order };
+    fiki.setExpression('curious');
+    say(item.q, 2600);
+    ui.quiz.show({
+      head: `Pergunta ${quiz.i + 1} de ${quiz.round.length} · ${QUIZ_CATS[item.cat]}`,
+      q: item.q,
+      opts: order.map((k) => item.opts[k]),
+      onPick: async (pos) => {
+        if (st.done || offline) return;
+        const t = begin();
+        if (order[pos] === 0) {
+          st.done = true;
+          ui.quiz.mark(pos, 'right');
+          if (st.wrong === 0) quiz.score++;
+          sfx.right();
+          fiki.setExpression('victory');
+          say(QUIZ_RIGHT[Math.floor(Math.random() * QUIZ_RIGHT.length)], 2200);
+          fx.stars(fiki.point('head'), 5);
+          S.change({ happiness: 3 });
+          ui.quiz.next(quiz.i + 1 < quiz.round.length ? 'Próxima pergunta' : 'Ver resultado', nextQuiz);
+          await fiki.play('victory');
+          return settle(t, 300);
+        }
+        st.wrong++;
+        ui.quiz.mark(pos, 'wrong');
+        sfx.wrong();
+        if (st.wrong < 2) {
+          fiki.setExpression('curious');
+          say(QUIZ_WRONG[Math.floor(Math.random() * QUIZ_WRONG.length)], 2000);
+          await fiki.play('tilt');
+          return settle(t, 200);
+        }
+        // errou duas vezes: o Fiki mostra a certa e explica curtinho
+        st.done = true;
+        ui.quiz.mark(order.indexOf(0), 'right');
+        ui.quiz.explain(item.why);
+        fiki.setExpression('idea');
+        say('A resposta é: ' + item.opts[0] + '!', 2400);
+        ui.quiz.next(quiz.i + 1 < quiz.round.length ? 'Próxima pergunta' : 'Ver resultado', nextQuiz);
+        await fiki.play('straighten');
+        settle(t, 300);
+      },
+    });
+  }
+  function nextQuiz() {
+    if (!quiz) return;
+    quiz.i++;
+    if (quiz.i < quiz.round.length) return askQuiz();
+    const { score, round } = quiz;
+    quiz = null;
+    const msg = score === round.length ? `Uau! ${score} de ${round.length} de primeira! Gênio!`
+      : score >= 3 ? `Você acertou ${score} de ${round.length} de primeira. Muito bem!`
+      : `Você acertou ${score} de ${round.length} de primeira. E aprendeu um montão!`;
+    sfx.fanfare();
+    fiki.setExpression('victory');
+    fx.stars(fiki.point('head'), 8);
+    say(msg, 3000);
+    S.change({ happiness: 8 }); S.care();
+    fiki.play('victory');
+    ui.showTalk(msg, [
+      { label: 'Mais 5 perguntas!', onPick: () => startQuiz() },
+      { label: 'Parar por aqui', onPick: () => { ui.closeSheets(); settle(begin(), 200); } },
+    ]);
   }
 
   function showNode(id) {
@@ -392,6 +479,31 @@ export function createGame({ fiki, fx, room, ui }) {
   let idleStarted = false;
   const startIdle = () => { if (!idleStarted) { idleStarted = true; idleLoop(); } };
 
+  // v5.3: brinquedos do baú
+  const TOY_LINES = { ball: 'Bola!', uke: 'Vou tocar uma música!', bubbles: 'Bolhas de sabão!', top: 'Olha o pião!', scope: 'Vamos olhar o céu!', can: 'Hora de regar!' };
+  async function playToy(kind) {
+    ui.closeSheets();
+    if (offline) return;
+    await ensureAwake();
+    const t = begin();
+    if (S.get().battery < 25) {
+      fiki.setExpression('sleepy'); sfx.yawn(); say(pick('sleepy')); ui.suggest('rest');
+      await fiki.play('yawn'); return settle(t, 300);
+    }
+    fiki.setExpression('playing'); sfx.giggle();
+    say(TOY_LINES[kind] || pick('play'), 1600);
+    S.change({ happiness: 4 }); S.care();
+    if (fiki.useToy) fiki.useToy(kind);
+    else { await fiki.play(['jump', 'spin', 'dance'][Math.floor(Math.random() * 3)]); S.change({ happiness: 10, battery: -4 }); settle(t, 150); }
+  }
+  function storeToys() {
+    ui.closeSheets();
+    if (offline) return;
+    begin();
+    say('Vou guardar tudo!', 1500);
+    fiki.storeAll?.();
+  }
+
   // v5.2: sem bateria o Fiki desliga; volta só depois da recarga completa
   function setOffline(on) {
     offline = on;
@@ -413,6 +525,8 @@ export function createGame({ fiki, fx, room, ui }) {
   }
 
   return {
+    playToy,
+    storeToys,
     setOffline,
     revive,
     isOffline: () => offline,

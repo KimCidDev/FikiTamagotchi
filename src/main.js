@@ -7,6 +7,7 @@ import { create2D, try3D } from './fiki/selector.js';
 import { createGame } from './actions.js';
 import { sfx } from './audio.js';
 import { FOODS, spriteCanvas } from './world/pixel.js';
+import { TOYS } from './world/toys.js';
 
 const $ = (s) => document.querySelector(s);
 let started = false;   // depois do Jogar
@@ -36,7 +37,7 @@ const is3D = () => current.kind === '3d';
 const room = { setNight: (on) => { if (!is3D()) room2d.setNight(on); } };
 
 // ---------- UI ----------
-const sheets = ['tray', 'talk', 'about'].map((id) => $(`#${id}`));
+const sheets = ['tray', 'toys', 'talk', 'about'].map((id) => $(`#${id}`));
 const ui = {
   stage: $('#stage'),
   bubble: $('#bubble'),
@@ -49,7 +50,33 @@ const ui = {
     if (action === 'trash') { $('#trash').classList.toggle('has-mess', on); return; }
     document.querySelector(`.act[data-action="${action}"]`)?.classList.toggle('suggest', on);
   },
+  // v5.3: quiz dentro da conversa
+  quiz: {
+    show({ head, q, opts, onPick }) {
+      $('#quizHead').hidden = false; $('#quizHead').textContent = head;
+      $('#talkLine').textContent = q;
+      $('#quizExplain').hidden = true; $('#quizNext').hidden = true;
+      const box = $('#choices'); box.innerHTML = '';
+      opts.forEach((label, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'choice quiz-opt';
+        b.textContent = label;
+        b.addEventListener('click', () => onPick(i));
+        box.appendChild(b);
+      });
+      ui.openSheet('talk');
+    },
+    mark(i, state) {
+      const b = $('#choices').children[i]; if (!b) return;
+      b.classList.add(state); b.disabled = true;
+      if (state === 'right') [...$('#choices').children].forEach((x) => (x.disabled = true));
+    },
+    explain(text) { $('#quizExplain').hidden = false; $('#quizExplain').textContent = text; },
+    next(label, fn) { const n = $('#quizNext'); n.hidden = false; n.textContent = label; n.onclick = fn; },
+    reset() { $('#quizHead').hidden = true; $('#quizExplain').hidden = true; $('#quizNext').hidden = true; },
+  },
   showTalk(line, choices) {
+    ui.quiz.reset();
     $('#talkLine').textContent = line;
     const box = $('#choices');
     box.innerHTML = '';
@@ -79,6 +106,26 @@ Object.entries(FOODS).forEach(([id, f]) => {
   b.addEventListener('click', () => game.eatFood(id, b));
   foods.appendChild(b);
 });
+
+// Menu de brinquedos do baú (v5.3): bola + 5 objetos, cada um com sua brincadeira
+const toyList = $('#toyList');
+const toyBtns = {};
+Object.entries(TOYS).forEach(([id, ty]) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'food-btn toy-btn';
+  b.appendChild(spriteCanvas(ty.sprite, 64));
+  const name = document.createElement('span'); name.textContent = ty.label; b.appendChild(name);
+  const hint = document.createElement('small'); hint.textContent = ty.hint; b.appendChild(hint);
+  const tag = document.createElement('em'); tag.className = 'toy-out'; tag.textContent = 'Na ilha'; tag.hidden = true; b.appendChild(tag);
+  b.addEventListener('click', () => game.playToy(id));
+  toyList.appendChild(b); toyBtns[id] = { b, tag };
+});
+$('#storeAll').addEventListener('click', () => game.storeToys());
+ui.refreshToys = () => {
+  const out = current.toysOut?.() || [];
+  for (const [id, x] of Object.entries(toyBtns)) x.tag.hidden = !out.includes(id);
+  $('#storeAll').hidden = !out.length;
+};
 
 // Botões de ação
 document.querySelectorAll('.act').forEach((b) => {
@@ -298,7 +345,11 @@ function tronTo(from, onDone) {
 }
 trashBtn.addEventListener('click', async () => {
   const list = current.trashCandidates?.() || [];
-  if (!list.length) { game.say('Tudo limpinho!', 1500); return; }
+  if (!list.length) {
+    // só brinquedos fora do baú: a lixeira manda o Fiki guardar tudo (brinquedo não vai para o lixo)
+    if ((current.toysOut?.() || []).length) { game.storeToys(); return; }
+    game.say('Tudo limpinho!', 1500); return;
+  }
   for (const it of list) {
     sfx.charge();
     await new Promise((res) => tronTo(current.itemScreen(it), () => { current.trashItem(it); sfx.pop(); S.change({ tidy: 12 }); res(); }));
@@ -327,6 +378,8 @@ try3D({ mount: $('#scene3d'), reducedMotion, worldState: S.get().world }).then((
     change: (d) => S.change(d),
     onWorld: () => { S.setWorld(current.worldSnapshot()); game.refreshSuggestions(); },
     openFood: () => game.actions.eat(),
+    openToys: () => game.actions.play(),
+    playToy: (k) => game.playToy(k),
   });
   applyTheme();
   if (new URLSearchParams(location.search).get('debug') === '1') window.__fiki = current;

@@ -343,3 +343,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fiki.off .look { opacity: 0; transition: opacity .4s; }
 .fiki.off .fiki-act { transform: rotate(5deg) translateY(2%); filter: brightness(.85) saturate(.6); transition: transform .8s, filter .8s; }
 @media (prefers-reduced-motion: reduce) { .meter.s-crit, .meter-detail, .power-off { animation: none; } }
+
+/* ---------- v5.3: menu de brinquedos ---------- */
+.toys-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.toy-btn { aspect-ratio: auto; min-height: 118px; position: relative; padding: 10px 6px; }
+.toy-btn span { color: var(--text); font: 700 .82rem/1.1 var(--font-h); }
+.toy-btn small { font-size: .68rem; line-height: 1.2; color: var(--muted); }
+.toy-btn canvas { width: 46%; }
+.toy-out { position: absolute; top: 6px; right: 6px; font: 700 .6rem/1 var(--font-h); font-style: normal; padding: 4px 6px; border-radius: 99px;
+  background: rgba(34,211,238,.18); color: #7ff0ff; border: 1px solid rgba(34,211,238,.4); }
+.store-all { margin-bottom: 8px; }
+
+/* ---------- v5.3: quiz ---------- */
+.quiz-head { font: 700 .78rem/1 var(--font-h); color: var(--cyan); letter-spacing: .04em; text-transform: uppercase; margin: 0 0 6px; text-align: center; }
+.quiz-opt { position: relative; transition: background .25s, border-color .25s, transform .15s; }
+.quiz-opt.right { background: rgba(52, 211, 153, .22); border-color: #34d399; color: #eafff6; }
+.quiz-opt.right::after { content: '✓'; position: absolute; right: 18px; font-weight: 800; color: #34d399; }
+.quiz-opt.wrong { background: rgba(244, 63, 94, .16); border-color: #f43f5e; color: #ffd6de; text-decoration: line-through; opacity: .85; }
+.quiz-opt.wrong::after { content: '✗'; position: absolute; right: 18px; font-weight: 800; color: #f43f5e; }
+.quiz-opt.wrong { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.quiz-explain { margin: 12px 2px 4px; padding: 12px 14px; border-radius: 16px; background: rgba(155, 123, 255, .14); border: 1px solid rgba(155, 123, 255, .35); color: var(--text); font-size: .95rem; line-height: 1.35; }
+.quiz-next { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .quiz-opt.wrong { animation: none; } }
