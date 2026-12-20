@@ -171,7 +171,7 @@ export function createGame({ fiki, fx, room, ui }) {
       S.change({ battery: 2 });
       if (ticks % 3 === 0) fx.zzz(fiki.point('top'));
       if (ticks % 6 === 0) sfx.zzz();
-      if (S.get().battery >= target || ticks >= 30) wake();
+      if ((S.get().battery >= target && ticks >= 15) || ticks >= 30) wake(); // dorme pelo menos 6 s
     }, 400);
   }
 
@@ -382,5 +382,6 @@ export function createGame({ fiki, fx, room, ui }) {
     reset,
     refreshSuggestions,
     isResting: () => resting,
+    say,
   };
 }

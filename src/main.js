@@ -3,18 +3,29 @@ import { unlock, setEnabled } from './audio.js';
 import { ICONS, paintIcons } from './icons.js';
 import { paintRoom } from './room.js';
 import { createFx } from './fx.js';
-import { chooseRenderer } from './fiki/selector.js';
+import { create2D, try3D } from './fiki/selector.js';
 import { createGame } from './actions.js';
 
 const $ = (s) => document.querySelector(s);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 paintIcons();
-const room = paintRoom($('#room'));
+const room2d = paintRoom($('#room'));
 const fx = createFx($('#fx'), { reducedMotion });
 
-const { renderer: fiki, upgrade } = await chooseRenderer({ mount: $('#fikiSlot'), reducedMotion });
-if (upgrade) upgrade.then((r3d) => { if (r3d) console.info('[Fiki] 3D pronto (troca ainda desativada no v1)'); });
+// ---------- Fiki: 2D na hora, 3D quando estiver pronto ----------
+// O jogo fala com um "procurador" que repassa para o renderer atual (2D ou 3D).
+let current = create2D({ mount: $('#fikiSlot'), reducedMotion });
+let tapFn = () => {};
+const fiki = new Proxy({}, {
+  get(_, key) {
+    if (key === 'onTap') return (fn) => { tapFn = fn; current.onTap(fn); };
+    const v = current[key];
+    return typeof v === 'function' ? v.bind(current) : v;
+  },
+});
+const is3D = () => current.kind === '3d';
+const room = { setNight: (on) => { if (!is3D()) room2d.setNight(on); } };
 
 // ---------- UI ----------
 const sheets = ['tray', 'talk', 'about'].map((id) => $(`#${id}`));
@@ -24,7 +35,7 @@ const ui = {
   openSheet(id) { sheets.forEach((s) => (s.hidden = s.id !== id)); },
   closeSheets() { sheets.forEach((s) => (s.hidden = true)); },
   sheetOpen: () => sheets.some((s) => !s.hidden),
-  night(on) { $('#night').classList.toggle('on', on); },
+  night(on) { if (!is3D()) $('#night').classList.toggle('on', on); },
   charging(on) { document.querySelector('.meter[data-stat="battery"]').classList.toggle('charging', on); },
   suggest(action, on = true) { document.querySelector(`.act[data-action="${action}"]`)?.classList.toggle('suggest', on); },
   showTalk(line, choices) {
@@ -120,3 +131,38 @@ addEventListener('visibilitychange', () => { if (document.hidden) S.flush(); });
 addEventListener('pagehide', () => S.flush());
 
 game.hello();
+
+// Troca para o 3D (ilha) quando carregar. Se ficar lento, volta para o 2D.
+const app = $('#app');
+const bubble = $('#bubble');
+try3D({ mount: $('#scene3d'), reducedMotion }).then((r3d) => {
+  if (!r3d) return;
+  const expr = current.getExpression();
+  const sleeping = game.isResting();
+  current.destroy();
+  current = r3d;
+  app.classList.add('is3d');
+  if (new URLSearchParams(location.search).get('debug') === '1') window.__fiki = current;
+  current.onTap(tapFn);
+  current.setExpression(expr);
+  if (sleeping) current.setSleeping(true);
+  // balão de fala acompanha a cabeça
+  current.onFrame(() => {
+    const p = current.point('top');
+    const r = $('#stage').getBoundingClientRect();
+    bubble.style.left = `${p.x - r.left}px`;
+    const minTop = $('.status').getBoundingClientRect().bottom - r.top + bubble.offsetHeight + 10;
+    bubble.style.top = `${Math.max(minTop, p.y - r.top - 8)}px`;
+  });
+  current.on('called', () => game.say('Tô indo!', 1400));
+  current.on('arrive', () => { if (Math.random() < 0.6) game.say(['Cheguei!', 'Aqui?', 'Oba!'][Math.floor(Math.random() * 3)], 1400); });
+  current.on('tooSlow', () => {
+    current.destroy();
+    app.classList.remove('is3d');
+    bubble.style.left = ''; bubble.style.top = '';
+    current = create2D({ mount: $('#fikiSlot'), reducedMotion });
+    current.onTap(tapFn);
+    current.setExpression(game.isResting() ? 'sleep' : 'happy');
+    if (game.isResting()) current.setSleeping(true);
+  });
+});

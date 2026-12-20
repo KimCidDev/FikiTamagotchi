@@ -170,3 +170,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .meter.low .meter-icon, .act.suggest, .hidden-star { animation: none; }
 }
+
+/* ---------- modo 3D: a ilha ocupa a tela toda, a interface flutua por cima ---------- */
+.scene3d { position: absolute; inset: 0; }
+.scene3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.app.is3d { background: #8fd3d2; }
+.app.is3d .stage { position: absolute; inset: 0; border-radius: 0; z-index: 0; }
+.app.is3d .room, .app.is3d .night, .app.is3d .fiki-slot { display: none; }
+.app.is3d .top, .app.is3d .status, .app.is3d .actions { position: relative; z-index: 1; }
+.app.is3d .brand { background: #ffffffcc; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.app.is3d .meter { background: #ffffffe0; }
+.app.is3d .act { background: #ffffffeb; }
+.app.is3d .bubble { top: 0; transform: translate(-50%, calc(-100% - 6px)) scale(.9); }
+.app.is3d .bubble.show { transform: translate(-50%, -100%) scale(1); }
+.app.is3d .top { grid-row: 1; } .app.is3d .status { grid-row: 2; } .app.is3d .actions { grid-row: 4; }
+.app.is3d { max-width: none; }
+.app.is3d .top, .app.is3d .status, .app.is3d .actions { width: 100%; max-width: 560px; margin: 0 auto; }

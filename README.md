@@ -11,6 +11,15 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
+## v2 — ilha 3D (atual)
+- **Cenário 1: ilha de grama** no mar calmo, céu turquesa, neblina de profundidade, palmeiras balançando e reflexo espelhado na água. À noite (quando o Fiki descansa), o céu vai para o crepúsculo lilás e aparecem estrelas.
+- **Fiki 3D montado por código** (`src/fiki/fikiRig.js`) nas proporções das vistas dos vídeos. É um blockout vivo, que vai ser trocado pelo GLB do Blender mantendo os nomes das juntas.
+- **Comportamento de NPC:** passeia pela ilha, olha em volta, acena, encara a câmera, senta embaixo da palmeira quando está com sono. O olhar chega antes do corpo, e a aleta balança com mola.
+- **Tocar no chão** faz o Fiki ir até lá; **tocar no Fiki** é carinho.
+- **Os botões interrompem o passeio:** o Fiki vira para a criança e faz o gesto (comer com a mão na boca, pular, girar, dançar, ideia com o braço para cima, bocejar, dormir sentado).
+- **three.js r187 incluído no repositório** (`vendor/three`, minificado, ~190 KB gzip). Nenhuma requisição a terceiros.
+- **Fallback:** o 2D aparece na hora e o 3D assume quando carrega. Sem WebGL2, com movimento reduzido ou com FPS baixo, fica no 2D. `?2d=1` força o 2D; `?3d=1` força o 3D (teste).
+
 ## O que tem na v1
 - Três status (bateria, barriguinha, carinho) com drenagem lenta por hora e piso gentil para ausência longa (22). O Fiki nunca "morre".
 - Seis ações: Comer (4 comidinhas), Brincar (pulo, giro, dança), Carinho (botão ou toque no Fiki), Descansar (quarto escurece e a bateria recarrega), Conversar (roteiro fechado) e Ideia (missões: achar a estrela, dançar, 3 carinhos).
