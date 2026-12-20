@@ -166,7 +166,7 @@ export function createProps(world, mirror, obstacles) {
   let nextId = 1;
   function spawnItem(food, state, x, z) {
     const mesh = voxelize(FOODS[food][state], state === 'full' ? 0.03 : 0.026, 2);
-    const it = { id: nextId++, food, state, mesh, pos: new THREE.Vector3(x, groundHeight(x, z), z), held: false, spin: Math.random() * 6 };
+    const it = { id: nextId++, food, state, mesh, pos: new THREE.Vector3(x, groundHeight(x, z), z), held: false, spin: Math.random() * 6, born: performance.now() };
     mesh.position.copy(it.pos);
     world.add(mesh);
     items.push(it);
@@ -249,8 +249,12 @@ export function createProps(world, mirror, obstacles) {
     },
     // Restos contam na hora. Brinquedo fora do baú só conta depois de 1 minuto sem brincar.
     mess() {
-      const toyIdle = !ball.inChest && performance.now() - ball.lastPlay > 60_000;
-      return items.filter((i) => i.state === 'rest').length + (toyIdle ? 1 : 0);
+      // v5.2: conta todo objeto parado no chão sem uso: restos sempre; comida inteira esquecida
+      // (mais de 45 s no chão sem ninguém pegar); bola fora do baú sem brincar há mais de 1 min.
+      const now = performance.now();
+      const toyIdle = !ball.inChest && !ball.held && now - ball.lastPlay > 60_000;
+      const left = items.filter((i) => !i.held && (i.state === 'rest' || now - (i.born || now) > 45_000)).length;
+      return left + (toyIdle ? 1 : 0);
     },
     touchBall() { ball.lastPlay = performance.now(); },
     update(t, dt) {

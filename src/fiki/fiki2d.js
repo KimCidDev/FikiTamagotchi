@@ -263,6 +263,7 @@ export function createFiki2D({ mount, reducedMotion = false }) {
   return {
     kind: '2d',
     el,
+    setPowered(on) { el.classList.toggle('off', !on); },
     setExpression,
     getExpression: () => expr,
     setMouth,

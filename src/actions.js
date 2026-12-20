@@ -15,10 +15,12 @@ export function createGame({ fiki, fx, room, ui }) {
   let restTimer = null;
   let mission = null;
   let lastInteraction = Date.now();
+  let offline = false;     // v5.2: bateria zerada → Fiki desligado até recarregar
 
   // ---------- fala ----------
   let bubbleTimer = null;
   function say(text, ms = 2600) {
+    if (offline) return;
     ui.bubble.textContent = text;
     ui.bubble.classList.add('show');
     clearTimeout(bubbleTimer);
@@ -53,6 +55,7 @@ export function createGame({ fiki, fx, room, ui }) {
 
   // ---------- ações ----------
   async function pet(e) {
+    if (offline) return;
     const t = begin();
     S.care();
     if (resting) {
@@ -328,7 +331,7 @@ export function createGame({ fiki, fx, room, ui }) {
   function idleLoop() {
     setTimeout(async () => {
       const quiet = Date.now() - lastInteraction > 7000;
-      if (quiet && !resting && !ui.sheetOpen() && !fiki.isBusy?.()) {
+      if (quiet && !resting && !offline && !ui.sheetOpen() && !fiki.isBusy?.()) {
         const m = S.mood();
         const t = token;
         const messy = (fiki.getMess?.() || 0) > 0 && S.get().tidy < 45;
@@ -360,7 +363,7 @@ export function createGame({ fiki, fx, room, ui }) {
     ui.suggest('eat', s.hunger < 30);
     ui.suggest('pet', s.happiness < 30);
     ui.suggest('trash', s.tidy < 45 && (fiki.getMess?.() || 0) > 0);
-    if (!resting &&['happy', 'sleepy', 'hungry'].includes(fiki.getExpression())) {
+    if (!resting && !offline && ['happy', 'sleepy', 'hungry'].includes(fiki.getExpression())) {
       fiki.setExpression(baseExpression());
     }
   }
@@ -389,7 +392,30 @@ export function createGame({ fiki, fx, room, ui }) {
   let idleStarted = false;
   const startIdle = () => { if (!idleStarted) { idleStarted = true; idleLoop(); } };
 
+  // v5.2: sem bateria o Fiki desliga; volta só depois da recarga completa
+  function setOffline(on) {
+    offline = on;
+    begin();
+    if (on) {
+      clearMission();
+      clearTimeout(bubbleTimer); ui.bubble.classList.remove('show');
+      ui.closeSheets();
+    }
+  }
+  async function revive() {
+    const t = begin();
+    sfx.wake();
+    fiki.setExpression('victory');
+    say('Voltei! Bateria cheia!', 2200);
+    await fiki.play('wake');
+    if (t === token) await fiki.play('hop');
+    settle(t, 300);
+  }
+
   return {
+    setOffline,
+    revive,
+    isOffline: () => offline,
     actions: { eat: openFood, play, pet: () => pet(), rest, talk, idea },
     eatFood: eat,
     pet,

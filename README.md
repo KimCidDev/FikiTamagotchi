@@ -11,7 +11,15 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
-## v5 — Fiki do Blender (atual)
+## v5.2 — proporções, bateria e status (atual)
+
+- Fiki mais baixo e encorpado: cabeça encostada na gola, pernas mais curtas, tronco mais largo, ombros sob as alças largas da mochila (ajuste em `adjustProportions`, em `src/fiki/fikiRig.js`; falta levar ao script do Blender).
+- Olhos felizes um pouco menores.
+- Ambiente como no The Sims: cada objeto parado no chão sem uso (restos, comida esquecida há mais de 45 s, bola fora do baú sem brincar há 1 min) tira 4 pontos por minuto.
+- Celular: os status viram insígnias com a cor do estado (muito bom 75–100, ok 50–74, cuidado 25–49, crítico 0–24). Tocar mostra a barra em destaque.
+- Bateria em zero: o visor apaga, o Fiki para com a cabeça pendendo e o menu vira o aviso "Recarregar bateria". A recarga vai a 100% em 4 s e ele volta.
+
+## v5 — Fiki do Blender
 
 - Modelo novo do Blender (`assets/models/fiki.glb`, 1,2 MB, ~57 mil triângulos), gerado por `tools/blender/fiki_build.py`.
 - Visor em feijão (topo convexo, base com leve curva para dentro), menor e com casco claro em volta; aparece de perfil.

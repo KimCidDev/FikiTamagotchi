@@ -132,6 +132,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   let finV = 0, finA = 0, finVx = 0, finAx = 0, lastHeadYawWorld = 0;
   let expr = 'happy';
   let sleeping = false;
+  let powered = true, offK = 0;    // v5.2: bateria zerada → desligado (visor apagado, cabeça pendendo)
   let clip = null;                 // { name, t, dur, fn, resolve }
   let facingCamera = null;         // promessa de virar para a câmera antes do gesto
   let brain = { mode: 'idle', until: 1.5, target: null };
@@ -198,7 +199,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   }
 
   function updateBrain(t, dt) {
-    if (clip || sleeping || facingCamera) return;
+    if (clip || sleeping || facingCamera || !powered) return;
     if (brain.mode === 'task') return;
     if (brain.mode === 'idle' && t > (brain.until ?? 0)) chooseNext(t);
     if (brain.mode === 'gaze') {
@@ -435,7 +436,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   // ---------- gestos ----------
   function runClip(name) {
     const def = CLIPS[name];
-    if (!def) return Promise.resolve();
+    if (!def || !powered) return Promise.resolve();
     if (clip) clip.resolve();
     return new Promise((resolve) => { clip = { name, t: 0, dur: def[0], fn: def[1], resolve }; });
   }
@@ -494,7 +495,8 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     fiki.root.rotation.y = heading + P.yawOffset;
 
     // quadril / respiração / sentar
-    const breath = Math.sin(t * 2.4) * 0.012 * (sleeping ? 1.6 : 1);
+    offK += ((powered ? 0 : 1) - offK) * Math.min(1, dt * 2.2);
+    const breath = Math.sin(t * 2.4) * 0.012 * (sleeping ? 1.6 : 1) * (1 - offK);
     J.hips.position.y = HIPS_Y + Math.abs(c) * 0.03 * w - sit * 0.28;
     J.hips.rotation.z = s * 0.04 * w + P.sway;
     J.chest.rotation.y = s * 0.08 * w;
@@ -536,6 +538,13 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
       P.headRoll + Math.sin(t * 0.7) * 0.02,
     );
 
+    // desligado: cabeça pende para a frente, tronco cai, braços soltos
+    if (offK > 0.001) {
+      J.head.rotation.x += 0.62 * offK; J.head.rotation.z += 0.08 * offK;
+      J.chest.rotation.x += 0.16 * offK;
+      J.armL.rotation.x *= 1 - offK; J.armR.rotation.x *= 1 - offK;
+    }
+
     // aleta: mola que reage ao giro da cabeça e aos pulos
     const hw = heading + headYaw + P.yawOffset;
     const vel = angDiff(lastHeadYawWorld, hw) / Math.max(dt, 1e-3);
@@ -551,7 +560,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     // rosto: piscar + olhar
     blinkT += dt;
     const e = EXPRESSIONS[expr];
-    const canBlink = !sleeping && e && !['closed', 'sleepy'].includes(e.eyes);
+    const canBlink = powered && !sleeping && e && !['closed', 'sleepy'].includes(e.eyes);
     let blink = 0;
     if (canBlink && blinkT > nextBlink) {
       const k = (blinkT - nextBlink) / 0.16;
@@ -582,7 +591,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     updateHeld();
     updateBeams(dt);
     const dk = island.darkness();
-    const lk = sleeping ? 0.15 : 1; lamp.intensity = 14 * dk * lk; glow.intensity = 1.2 * dk; beam.material.uniforms.k.value = dk * lk; beam.visible = dk * lk > 0.02;
+    const lk = (sleeping ? 0.15 : 1) * (1 - offK); lamp.intensity = 14 * dk * lk; glow.intensity = 1.2 * dk * (1 - offK); beam.material.uniforms.k.value = dk * lk; beam.visible = dk * lk > 0.02;
     for (let i = 0; i < srcNodes.length; i++) {
       dstNodes[i].position.copy(srcNodes[i].position);
       dstNodes[i].quaternion.copy(srcNodes[i].quaternion);
@@ -623,7 +632,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     if (ray.intersectObject(J.hit, false).length) { tapHandler(e); return; }
-    if (sleeping) return;
+    if (sleeping || !powered) return;
     if (props.ball.mesh.visible && !props.ball.held && ray.intersectObject(props.ball.mesh, false).length) { playBall(); return; }
     for (const it of props.items) {
       if (!it.held && ray.intersectObject(it.mesh, false).length) { pickItem(it); return; }
@@ -661,9 +670,21 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     kind: '3d',
     el: canvas,
     world: island,
-    setExpression(name) { expr = name in EXPRESSIONS ? name : 'happy'; face.set({ expr, mouth: null }); },
+    setExpression(name) { expr = name in EXPRESSIONS ? name : 'happy'; if (powered) face.set({ expr, mouth: null }); },
     getExpression: () => expr,
-    setMouth(m) { face.set({ mouth: m }); },
+    setMouth(m) { if (powered) face.set({ mouth: m }); },
+    setPowered(on) {
+      powered = on;
+      if (!on) {
+        taskToken++; speed = 0; brain = { mode: 'busy' }; sitTarget = 0;
+        if (clip) { const c = clip; clip = null; c.resolve(); }
+        lookT = { x: 0, y: 0 }; headYawT = 0; headPitchT = 0;
+        face.set({ expr: 'off', mouth: null, blink: 0 });
+      } else {
+        face.set({ expr, mouth: null });
+        brain = { mode: 'idle', until: t + 2.5 };
+      }
+    },
     async play(name) {
       // gesto pedido pela criança: para de passear, vira para a câmera e faz
       taskToken++;

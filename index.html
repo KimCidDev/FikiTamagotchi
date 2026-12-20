@@ -59,22 +59,23 @@
     </header>
 
     <section class="status" aria-label="Como o Fiki está">
-      <div class="meter" data-stat="battery" role="meter" aria-label="Bateria" aria-valuemin="0" aria-valuemax="100">
+      <div class="meter" data-stat="battery" data-label="Bateria" tabindex="0" role="meter" aria-label="Bateria" aria-valuemin="0" aria-valuemax="100">
         <span class="meter-icon" data-icon="battery"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
-      <div class="meter" data-stat="hunger" role="meter" aria-label="Barriguinha" aria-valuemin="0" aria-valuemax="100">
+      <div class="meter" data-stat="hunger" data-label="Barriguinha" tabindex="0" role="meter" aria-label="Barriguinha" aria-valuemin="0" aria-valuemax="100">
         <span class="meter-icon" data-icon="food"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
-      <div class="meter" data-stat="happiness" role="meter" aria-label="Carinho" aria-valuemin="0" aria-valuemax="100">
+      <div class="meter" data-stat="happiness" data-label="Carinho" tabindex="0" role="meter" aria-label="Carinho" aria-valuemin="0" aria-valuemax="100">
         <span class="meter-icon" data-icon="heart"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
-      <div class="meter" data-stat="tidy" role="meter" aria-label="Ambiente" aria-valuemin="0" aria-valuemax="100">
+      <div class="meter" data-stat="tidy" data-label="Ambiente" tabindex="0" role="meter" aria-label="Ambiente" aria-valuemin="0" aria-valuemax="100">
         <span class="meter-icon" data-icon="sparkle"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
+      <div class="meter-detail" id="meterDetail" hidden aria-live="polite"></div>
     </section>
 
     <main class="stage" id="stage">
@@ -96,6 +97,15 @@
       <button type="button" class="act" data-action="talk"><span class="act-icon" data-icon="chat"></span><span>Conversar</span></button>
       <button type="button" class="act" data-action="idea"><span class="act-icon" data-icon="bulb"></span><span>Ideia</span></button>
     </nav>
+
+    <section class="power-off" id="powerOff" hidden role="alert">
+      <span class="power-icon" data-icon="battery"></span>
+      <div class="power-text">
+        <strong>O Fiki ficou sem energia</strong>
+        <span>A bateria dele chegou a zero e ele desligou.</span>
+      </div>
+      <button type="button" class="btn btn-block recharge" id="recharge"><span class="recharge-label">Recarregar bateria</span></button>
+    </section>
 
     <div class="sheet" id="tray" hidden>
       <div class="sheet-card">

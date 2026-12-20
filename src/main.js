@@ -9,6 +9,8 @@ import { sfx } from './audio.js';
 import { FOODS, spriteCanvas } from './world/pixel.js';
 
 const $ = (s) => document.querySelector(s);
+let started = false;   // depois do Jogar
+let offline = false;   // v5.2: bateria zerada
 const bootStart = performance.now();
 const loadbar = document.getElementById('loadbar');
 const progress = (k) => { if (loadbar) loadbar.style.width = `${Math.round(k * 100)}%`; };
@@ -80,7 +82,7 @@ Object.entries(FOODS).forEach(([id, f]) => {
 
 // Botões de ação
 document.querySelectorAll('.act').forEach((b) => {
-  b.addEventListener('click', () => game.actions[b.dataset.action]?.());
+  b.addEventListener('click', () => { if (!offline) game.actions[b.dataset.action]?.(); });
 });
 fiki.onTap(() => game.pet());
 
@@ -138,21 +140,85 @@ hold.addEventListener('pointerdown', startHold);
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => hold.addEventListener(ev, stopHold));
 
 // Status
+// v5.2: insígnias com a cor do estado (no celular só elas aparecem; o toque mostra a barra em destaque)
+const STATES = { good: 'Muito bom', ok: 'Ok', warn: 'Cuidado', crit: 'Crítico' };
+const stateOf = (v) => (v >= 75 ? 'good' : v >= 50 ? 'ok' : v >= 25 ? 'warn' : 'crit');
+const detail = $('#meterDetail');
+let detailStat = null, detailTimer = null;
+function paintDetail() {
+  const v = S.get()[detailStat], st = stateOf(v), m = meters[detailStat];
+  detail.className = `meter-detail s-${st}`;
+  detail.innerHTML = `<span class="md-icon">${m.querySelector('.meter-icon').innerHTML}</span><strong>${m.dataset.label}</strong>`
+    + `<span class="md-state">${STATES[st]} · ${Math.round(v)}%</span><span class="md-track"><span class="md-fill"></span></span>`;
+  const fill = detail.querySelector('.md-fill');
+  fill.style.width = `${Math.max(4, v)}%`;
+  fill.style.background = getComputedStyle(m.querySelector('.meter-fill')).backgroundImage;
+}
+function toggleDetail(stat) {
+  clearTimeout(detailTimer);
+  Object.values(meters).forEach((m) => m.classList.toggle('open', m.dataset.stat === stat && detailStat !== stat));
+  if (detailStat === stat) { detailStat = null; detail.hidden = true; return; }
+  detailStat = stat; detail.hidden = false; paintDetail();
+  detailTimer = setTimeout(() => { detailStat = null; detail.hidden = true; Object.values(meters).forEach((m) => m.classList.remove('open')); }, 4000);
+}
 const meters = {};
-document.querySelectorAll('.meter').forEach((m) => (meters[m.dataset.stat] = m));
+document.querySelectorAll('.meter').forEach((m) => {
+  meters[m.dataset.stat] = m;
+  m.addEventListener('click', () => toggleDetail(m.dataset.stat));
+  m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleDetail(m.dataset.stat); } });
+});
 S.subscribe((s) => {
   for (const k of ['battery', 'hunger', 'happiness', 'tidy']) {
     const m = meters[k];
     m.querySelector('.meter-fill').style.width = `${Math.max(6, s[k])}%`;
     m.setAttribute('aria-valuenow', String(Math.round(s[k])));
     m.classList.toggle('low', s[k] < S.LOW);
+    const st = stateOf(s[k]);
+    if (!m.classList.contains(`s-${st}`)) { m.classList.remove('s-good', 's-ok', 's-warn', 's-crit'); m.classList.add(`s-${st}`); }
   }
+  if (detailStat) paintDetail();
   game.refreshSuggestions();
+  if (started && !offline && s.battery <= 0.5) enterOffline();
+});
+
+// ---------- Bateria zerada: o Fiki desliga e o menu vira o aviso de recarga ----------
+const powerCard = $('#powerOff'), rechargeBtn = $('#recharge');
+function enterOffline() {
+  if (offline) return;
+  offline = true;
+  game.setOffline(true);
+  current.setPowered?.(false);
+  sfx.yawn();
+  $('#app').classList.add('offline');
+  powerCard.hidden = false;
+  rechargeBtn.disabled = false;
+  rechargeBtn.querySelector('.recharge-label').textContent = 'Recarregar bateria';
+}
+rechargeBtn.addEventListener('click', () => {
+  if (!offline || rechargeBtn.disabled) return;
+  rechargeBtn.disabled = true;
+  rechargeBtn.querySelector('.recharge-label').textContent = 'Recarregando…';
+  ui.charging(true);
+  sfx.charge();
+  const t0 = performance.now(), from = S.get().battery;
+  const timer = setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / 4000);   // 0 → 100% em 4 s
+    S.set({ battery: from + (100 - from) * k });
+    if (k < 1) return;
+    clearInterval(timer);
+    ui.charging(false);
+    offline = false;
+    $('#app').classList.remove('offline');
+    powerCard.hidden = true;
+    current.setPowered?.(true);
+    game.setOffline(false);
+    game.revive();
+  }, 50);
 });
 
 // Tempo passa devagar com o app aberto. Salva ao sair.
-// a cada 20 s (com bagunça, o Ambiente cai mais rápido)
-setInterval(() => S.tick(1 / 3, current.getMess?.() || 0), 20_000);
+// a cada 5 s (cada objeto parado no chão tira do Ambiente, então a barra precisa reagir rápido)
+setInterval(() => { if (started && !offline) S.tick(1 / 12, current.getMess?.() || 0); }, 5_000);
 addEventListener('visibilitychange', () => { if (document.hidden) S.flush(); });
 addEventListener('pagehide', () => S.flush());
 
@@ -161,7 +227,6 @@ progress(0.55);
 
 // ---------- loading → página inicial → Jogar ----------
 const home = $('#home');
-let started = false;
 let homeShown = false;
 function showHome() {
   if (homeShown) return;
@@ -183,6 +248,7 @@ $('#playBtn').addEventListener('click', () => {
   home.classList.add('hide');
   setTimeout(() => { home.hidden = true; }, 650);
   game.hello();
+  if (S.get().battery <= 0.5) setTimeout(enterOffline, 600);
   if (is3D()) { current.setPaused(false); setTimeout(() => current.setMonitoring?.(true), 4000); }
 });
 

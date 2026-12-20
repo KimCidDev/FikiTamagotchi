@@ -86,7 +86,7 @@ function capsule(r, len, mat) {
   return m;
 }
 
-export const HIPS_Y = 0.43;      // quadril (Blender)
+export const HIPS_Y = 0.36;      // quadril (v5.2: pernas mais curtas que no Blender, ver adjustProportions)
 export const HEAD_OFF = 0.30;   // centro visual da cabeça acima do pivô
 
 export function buildFiki({ faceTexture }) {
@@ -109,7 +109,7 @@ export function buildFiki({ faceTexture }) {
 
   const J = {}; // juntas
   const root = new THREE.Group(); root.name = 'fiki_root';
-  const body = new THREE.Group(); body.name = 'hips'; body.position.y = HIPS_Y;
+  const body = new THREE.Group(); body.name = 'hips'; body.position.y = 0.43;  // igual ao Blender no carregamento; a pose baixa para HIPS_Y
   root.add(body);
   J.root = root; J.hips = body;
 
@@ -341,6 +341,91 @@ export function applyGLB(rig, gltfScene) {
     J.face.parent.remove(J.face);
     visorClone.parent.add(faceMesh);
     J.face = faceMesh;
+  }
+  adjustProportions(rig);
+}
+
+// v5.2 (Kim): o Fiki estava "alto e magro", com a cabeça flutuando acima do corpo.
+// Ajuste fino sobre a malha do Blender, peça por peça, sem mexer no rosto:
+//  - pescoço mais baixo: a cabeça encosta na gola do moletom;
+//  - pernas mais curtas (o quadril desce e os tênis sobem junto);
+//  - tronco mais largo e encorpado;
+//  - ombros mais baixos e para dentro, escondidos sob as alças da mochila;
+//  - alças largas da mochila por cima dos ombros (as do Blender eram finas demais e sumiam).
+const PROP = { neckDrop: 0.13, legCut: 0.07, wideX: 1.13, wideZ: 1.08 };
+const HALF_W = [[0, 0.31], [0.12, 0.325], [0.4, 0.315], [0.66, 0.29], [0.8, 0.26], [0.9, 0.21], [0.96, 0.15], [1, 0.1]];
+const HALF_D = [[0, 0.2], [0.15, 0.215], [0.45, 0.21], [0.7, 0.198], [0.85, 0.18], [0.95, 0.13], [1, 0.095]];
+const lerpTab = (tab, v) => {
+  for (let i = 1; i < tab.length; i++) if (v <= tab[i][0]) { const [a0, b0] = tab[i - 1], [a1, b1] = tab[i]; return b0 + (b1 - b0) * (v - a0) / (a1 - a0); }
+  return tab[tab.length - 1][1];
+};
+// superfície do moletom em coordenadas locais do peito (já com o alargamento)
+const BODY_Y0 = 0.40 - 0.43, BODY_Y1 = 0.97 - 0.43, BODY_N = 2.5;
+function bodyZ(x, y, side) {
+  const v = Math.min(1, Math.max(0, (y - BODY_Y0) / (BODY_Y1 - BODY_Y0)));
+  const w = lerpTab(HALF_W, v) * PROP.wideX, d = lerpTab(HALF_D, v) * PROP.wideZ;
+  const k = Math.min(0.999, Math.abs(x) / w);
+  return side * d * (1 - k ** BODY_N) ** (1 / BODY_N);
+}
+function strapGeometry(sx) {
+  const x = sx * 0.172, out = 0.016, pts = [];
+  for (const y of [0.24, 0.34, 0.43, 0.49]) pts.push(new THREE.Vector3(x, y, bodyZ(x, y, -1) - out));
+  pts.push(new THREE.Vector3(x, 0.535, -0.05), new THREE.Vector3(x, 0.545, 0.03));
+  for (const y of [0.5, 0.44, 0.36, 0.27, 0.2]) pts.push(new THREE.Vector3(x, y, bodyZ(x, y, 1) + out));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  // fita com largura sempre no eixo X (de lado) e espessura para fora do corpo
+  const N = 64, hw = 0.037, ht = 0.012, X = new THREE.Vector3(1, 0, 0);
+  const pos = [], idx = [];
+  const T = new THREE.Vector3(), Nn = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    curve.getPointAt(u, c); curve.getTangentAt(u, T);
+    Nn.crossVectors(X, T).normalize();
+    if (Nn.dot(new THREE.Vector3(0, c.y - 0.25, c.z)) < 0) Nn.negate();   // aponta para fora do tronco
+    const taper = Math.min(1, u * 14, (1 - u) * 14) * 0.25 + 0.75;
+    for (const [sx_, sn] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const p = c.clone().addScaledVector(X, sx_ * hw * taper).addScaledVector(Nn, sn * ht);
+      pos.push(p.x, p.y, p.z);
+    }
+  }
+  for (let i = 0; i < N; i++) {
+    for (let k = 0; k < 4; k++) {
+      const a0 = i * 4 + k, a1 = i * 4 + ((k + 1) % 4), b0 = a0 + 4, b1 = a1 + 4;
+      idx.push(a0, b0, a1, a1, b0, b1);
+    }
+  }
+  idx.push(0, 1, 2, 0, 2, 3); const L = N * 4; idx.push(L, L + 2, L + 1, L, L + 3, L + 2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function adjustProportions({ J }) {
+  // cabeça encostada na gola
+  J.neck.position.y -= PROP.neckDrop;
+  // tronco: alarga as peças presas ao peito (moletom, bolso, capuz, mochila…) em volta do eixo do corpo
+  const S = new THREE.Matrix4().makeScale(PROP.wideX, 1, PROP.wideZ), m = new THREE.Matrix4();
+  for (const o of [...J.chest.children]) {
+    if (!o.isMesh) continue;
+    if (/^strap/i.test(o.name)) { o.visible = false; continue; }      // alças finas do Blender → trocadas abaixo
+    m.compose(o.position, o.quaternion, o.scale).premultiply(S).decompose(o.position, o.quaternion, o.scale);
+  }
+  // ombros: mais baixos e para dentro, sob as alças
+  for (const [k, sx] of [['armL', 1], ['armR', -1]]) { J[k].position.x = sx * 0.285; J[k].position.y -= 0.05; }
+  // pernas mais curtas: encolhe a perna a partir do quadril e sobe o tênis
+  for (const k of ['legL', 'legR']) {
+    const len = 0.33, kk = (len - PROP.legCut) / len;
+    for (const o of J[k].children) {
+      if (!o.isMesh) continue;
+      if (/^leg/i.test(o.name)) { m.compose(o.position, o.quaternion, o.scale).premultiply(new THREE.Matrix4().makeScale(1, kk, 1)).decompose(o.position, o.quaternion, o.scale); }
+      else o.position.y += PROP.legCut;
+    }
+  }
+  // alças da mochila, largas, por cima dos ombros
+  const strapMat = new THREE.MeshStandardMaterial({ color: '#3b2275', roughness: 0.62, side: THREE.DoubleSide });
+  for (const sx of [1, -1]) {
+    const st = new THREE.Mesh(strapGeometry(sx), strapMat);
+    st.name = `pack_strap.${sx > 0 ? 'L' : 'R'}`;
+    J.chest.add(st);
   }
 }
 

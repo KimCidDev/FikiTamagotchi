@@ -2,12 +2,15 @@ import { load, save, wipe, DEFAULTS } from './storage.js';
 
 // Drenagem por HORA. 19/12: dobrada; depois mais 1,5× (pedido do Kim) para pedir mais cuidado.
 export const DRAIN_PER_HOUR = { battery: 12, hunger: 15, happiness: 9, tidy: 6 };
-// Cada objeto fora do lugar (restos, bola fora do baú) faz o Ambiente cair mais rápido.
-export const MESS_PER_ITEM_PER_HOUR = 60;
+// v5.2 (como no The Sims): cada objeto parado no chão sem uso (restos, comida esquecida,
+// bola fora do baú) tira 4 pontos por minuto do Ambiente. 3 objetos = 12 pontos/min.
+export const MESS_PER_ITEM_PER_HOUR = 240;
 // Ausência longa nunca derruba abaixo disso: ele fica com soninho/fome, nunca "mal".
 export const ABSENCE_FLOOR = 22;
-// Dentro da sessão o piso é um pouco mais baixo, mas nunca zero.
+// Dentro da sessão o piso é um pouco mais baixo. v5.2: a bateria pode chegar a zero
+// (o Fiki desliga e pede recarga) e o Ambiente também (é só limpar).
 export const SESSION_FLOOR = 15;
+const FLOOR = { battery: 0, tidy: 0 };
 export const LOW = 30;
 
 const listeners = new Set();
@@ -43,7 +46,7 @@ function emit() {
 
 export function change(delta, { floor = 5 } = {}) {
   for (const [k, v] of Object.entries(delta)) {
-    if (k in DRAIN_PER_HOUR) state[k] = Math.max(floor, Math.min(100, state[k] + v));
+    if (k in DRAIN_PER_HOUR) state[k] = Math.max(Math.min(floor, FLOOR[k] ?? floor), Math.min(100, state[k] + v));
   }
   emit();
 }
@@ -63,7 +66,8 @@ export function tick(minutes = 1, mess = 0) {
   const f = minutes / 60;
   for (const k of Object.keys(DRAIN_PER_HOUR)) {
     const rate = DRAIN_PER_HOUR[k] + (k === 'tidy' ? mess * MESS_PER_ITEM_PER_HOUR : 0);
-    if (state[k] > SESSION_FLOOR) state[k] = Math.max(SESSION_FLOOR, state[k] - rate * f);
+    const fl = FLOOR[k] ?? SESSION_FLOOR;
+    if (state[k] > fl) state[k] = Math.max(fl, state[k] - rate * f);
   }
   emit();
 }

@@ -6,7 +6,8 @@ import { EXPRESSIONS } from './expressions.js';
 const W = 512, H = 320;
 // centro do visor no canvas (hemisfério: u = esquerda→direita, v = cima→baixo)
 const CX = W / 2, CY = H * 0.5;   // v5: a textura cobre só a janela do visor (feijão)
-const EYE_DX = 128, EYE_Y = -10, MOUTH_Y = 34, CHEEK_DX = 176, CHEEK_Y = 60;   // v5.1: olhos maiores e mais baixos (pontas na altura da boca)
+const EYE_DX = 122, EYE_Y = -10, MOUTH_Y = 32, CHEEK_DX = 170, CHEEK_Y = 58;
+const EYE_S = 0.88; // v5.2: olhos um pouco menores (ainda maiores que na v5)   // v5.1: olhos maiores e mais baixos (pontas na altura da boca)
 const S = 0.98; // escala das formas (mesmas coordenadas do 2D)
 
 const EYE_PATHS = {
@@ -57,8 +58,9 @@ export function createFace() {
   }
 
   function draw() {
-    const e = EXPRESSIONS[state.expr] || EXPRESSIONS.happy;
     x.clearRect(0, 0, W, H);
+    if (state.expr === 'off') { tex.needsUpdate = true; state.dirty = false; return; }   // visor desligado
+    const e = EXPRESSIONS[state.expr] || EXPRESSIONS.happy;
     const lx = state.lookX * 22, ly = state.lookY * 12;
     // bochechas
     x.save();
@@ -79,7 +81,7 @@ export function createFace() {
     for (const sx of [-1, 1]) {
       x.save();
       x.translate(CX + sx * EYE_DX + lx, CY + EYE_Y + ly);
-      x.scale(S, S * blinkScale);
+      x.scale(S * EYE_S, S * EYE_S * blinkScale);
       drawOps(EYE_PATHS[e.eyes] || EYE_PATHS.happy);
       x.restore();
     }
