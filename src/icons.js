@@ -23,7 +23,7 @@ export const ICONS = {
   bulb: S(`<path d="M24 5c-8 0-13 6-13 13 0 5 3 8 5 10 1 1 2 3 2 5h12c0-2 1-4 2-5 2-2 5-5 5-10 0-7-5-13-13-13z" fill="#ffe27a" stroke="#c99a1a" stroke-width="2.5"/>
     <rect x="18" y="35" width="12" height="4" rx="2" fill="#9b8cc4"/><rect x="19" y="40" width="10" height="4" rx="2" fill="#9b8cc4"/>
     <path d="M20 22l4 5 4-5" stroke="#c99a1a" stroke-width="2" fill="none" stroke-linecap="round"/>`),
-  soundOn: S(`<path d="M8 19h7l9-7v24l-9-7H8z" fill="#5b33c9"/><path d="M30 17c3 3 3 11 0 14M35 13c6 6 6 16 0 22" stroke="#5b33c9" stroke-width="3" fill="none" stroke-linecap="round"/>`),
+  soundOn: S(`<path d="M8 19h7l9-7v24l-9-7H8z" fill="#eeeaff"/><path d="M30 17c3 3 3 11 0 14M35 13c6 6 6 16 0 22" stroke="#22d3ee" stroke-width="3" fill="none" stroke-linecap="round"/>`),
   soundOff: S(`<path d="M8 19h7l9-7v24l-9-7H8z" fill="#9b8cc4"/><path d="M31 19l10 10M41 19 31 29" stroke="#9b8cc4" stroke-width="3.5" stroke-linecap="round"/>`),
   star: S(`<path d="M24 4l6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2z" fill="#ffd54a" stroke="#d19a00" stroke-width="2.5" stroke-linejoin="round"/>`),
   note: S(`<path d="M18 34V10l20-5v24" stroke="#7a4ae0" stroke-width="3.5" fill="none" stroke-linejoin="round"/><ellipse cx="13" cy="35" rx="7" ry="5.5" fill="#7a4ae0"/><ellipse cx="33" cy="30" rx="7" ry="5.5" fill="#7a4ae0"/>`),

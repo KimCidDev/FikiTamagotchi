@@ -366,6 +366,7 @@ export function createGame({ fiki, fx, room, ui }) {
   }
 
   function hello() {
+    startIdle();
     fiki.setExpression(baseExpression());
     setTimeout(async () => {
       const m = S.mood();
@@ -385,7 +386,8 @@ export function createGame({ fiki, fx, room, ui }) {
     hello();
   }
 
-  idleLoop();
+  let idleStarted = false;
+  const startIdle = () => { if (!idleStarted) { idleStarted = true; idleLoop(); } };
 
   return {
     actions: { eat: openFood, play, pet: () => pet(), rest, talk, idea },

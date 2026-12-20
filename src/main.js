@@ -9,6 +9,10 @@ import { sfx } from './audio.js';
 import { FOODS, spriteCanvas } from './world/pixel.js';
 
 const $ = (s) => document.querySelector(s);
+const bootStart = performance.now();
+const loadbar = document.getElementById('loadbar');
+const progress = (k) => { if (loadbar) loadbar.style.width = `${Math.round(k * 100)}%`; };
+progress(0.35);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 paintIcons();
@@ -152,8 +156,34 @@ setInterval(() => S.tick(1 / 3, current.getMess?.() || 0), 20_000);
 addEventListener('visibilitychange', () => { if (document.hidden) S.flush(); });
 addEventListener('pagehide', () => S.flush());
 
-game.hello();
 applyTheme();
+progress(0.55);
+
+// ---------- loading → página inicial → Jogar ----------
+const home = $('#home');
+let started = false;
+let homeShown = false;
+function showHome() {
+  if (homeShown) return;
+  homeShown = true;
+  progress(1);
+  const wait = Math.max(0, 1200 - (performance.now() - bootStart)); // o logo precisa chegar a aparecer
+  setTimeout(() => {
+    home.hidden = false;
+    $('#loader').classList.add('hide');
+    window.__stopLogo?.();
+  }, wait + 250);
+}
+setTimeout(showHome, 6000); // segurança: nunca prende a criança no loading
+$('#playBtn').addEventListener('click', () => {
+  if (started) return;
+  started = true;
+  unlock();
+  sfx.sparkle();
+  home.classList.add('hide');
+  setTimeout(() => { home.hidden = true; }, 650);
+  game.hello();
+});
 
 // ---------- Lixeira 2D com rastro Tron ----------
 const trashBtn = $('#trash');
@@ -213,7 +243,9 @@ trashBtn.addEventListener('click', async () => {
 // Troca para o 3D (ilha) quando carregar. Se ficar lento, volta para o 2D.
 const app = $('#app');
 const bubble = $('#bubble');
+progress(0.7);
 try3D({ mount: $('#scene3d'), reducedMotion, worldState: S.get().world }).then((r3d) => {
+  showHome();
   if (!r3d) return;
   const expr = current.getExpression();
   const sleeping = game.isResting();

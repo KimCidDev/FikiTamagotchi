@@ -11,7 +11,13 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
-## v3 — ilha viva (atual)
+## v4 — identidade Femik (atual)
+- **Loading igual ao do site femik.ca:** logo F em 3D girando, com a barra em degradê (portado de `femik-site/js/logo3d.js`) → **página inicial "The Fiki"** → **Jogar** → jogo. O 3D carrega por trás enquanto a criança vê a página inicial.
+- **Interface no estilo do site:** vidro escuro, botões em pílula com degradê violeta→ciano, Sora + Manrope (incluídas no repositório, sem Google Fonts), logos oficiais da Femik.
+- **Ações:** dock compacta (uma linha no desktop); bandeja de comida em modal compacto e centralizado.
+- **Barras 1,5× mais rápidas** que na v3: bateria 12/h, fome 15/h, carinho 9/h, ambiente 6/h + 60/h por item fora do lugar.
+
+## v3 — ilha viva
 - **Fiki do Blender** (`assets/models/fiki-blockout.glb`) encaixado nas juntas do rig procedural: os passeios e gestos de NPC continuam iguais.
 - **Céu com o degradê Femik:** modo claro = **amanhecer** (rosa → lilás → ciano); modo escuro = **anoitecer** (roxo profundo com brilho magenta). O app começa pelo tema do aparelho, e o botão sol/lua alterna. No escuro, o Fiki acende um **holofote no visor** que ilumina o chão.
 - **Barras caem 2× mais rápido.** Nova barra **Ambiente**: cada coisa fora do lugar (restos, bola fora do baú) faz ela cair bem mais rápido.

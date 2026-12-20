@@ -1,9 +1,9 @@
 import { load, save, wipe, DEFAULTS } from './storage.js';
 
-// Drenagem por HORA. Dobrada em 19/12 para pedir mais cuidado das crianças.
-export const DRAIN_PER_HOUR = { battery: 8, hunger: 10, happiness: 6, tidy: 4 };
+// Drenagem por HORA. 19/12: dobrada; depois mais 1,5× (pedido do Kim) para pedir mais cuidado.
+export const DRAIN_PER_HOUR = { battery: 12, hunger: 15, happiness: 9, tidy: 6 };
 // Cada objeto fora do lugar (restos, bola fora do baú) faz o Ambiente cair mais rápido.
-export const MESS_PER_ITEM_PER_HOUR = 40;
+export const MESS_PER_ITEM_PER_HOUR = 60;
 // Ausência longa nunca derruba abaixo disso: ele fica com soninho/fome, nunca "mal".
 export const ABSENCE_FLOOR = 22;
 // Dentro da sessão o piso é um pouco mais baixo, mas nunca zero.
