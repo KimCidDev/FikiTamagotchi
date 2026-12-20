@@ -2,3 +2,4 @@
 node_modules/
 *.mp4
 *.mov
+!assets/video/*.mp4

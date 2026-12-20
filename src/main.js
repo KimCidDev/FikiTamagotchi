@@ -1,4 +1,5 @@
 import * as S from './state.js';
+import { startCoverVideo } from './ui/coverVideo.js';
 import { unlock, setEnabled } from './audio.js';
 import { ICONS, paintIcons } from './icons.js';
 import { paintRoom } from './room.js';
@@ -288,10 +289,12 @@ progress(0.55);
 // ---------- loading → página inicial → Jogar ----------
 const home = $('#home');
 let homeShown = false;
+let stopCover = () => {};
 function showHome() {
   if (homeShown) return;
   homeShown = true;
   progress(1);
+  stopCover = startCoverVideo(home.querySelector('.home-art')); // poster e vídeo já carregam durante o logo
   const wait = Math.max(0, 1200 - (performance.now() - bootStart)); // o logo precisa chegar a aparecer
   setTimeout(() => {
     home.hidden = false;
@@ -306,7 +309,7 @@ $('#playBtn').addEventListener('click', () => {
   unlock();
   sfx.sparkle();
   home.classList.add('hide');
-  setTimeout(() => { home.hidden = true; }, 650);
+  setTimeout(() => { home.hidden = true; stopCover(); }, 650);
   game.hello();
   if (S.get().battery <= 0.5) setTimeout(enterOffline, 600);
   if (is3D()) { current.setPaused(false); setTimeout(() => current.setMonitoring?.(true), 4000); }

@@ -11,7 +11,17 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
-## v5.4 — comida e brinquedos independentes (atual)
+## v5.5 — capa animada, ícone de app e domínio (atual)
+
+- Endereço: https://fiki.femik.ca (GitHub Pages com domínio próprio, arquivo `CNAME`).
+- Ícone de app: ao "Adicionar à Tela de Início" (iPhone/Android) aparece o rosto do Fiki com o nome "The Fiki", no lugar do F genérico (`assets/icons/`, `manifest.webmanifest`; gerados por `tools/icon/make_icons.py`).
+- Capa animada: o Fiki acena na página inicial. Vídeo gerado no Canva sobre fundo verde (referências em `references/canva/`), recortado por `tools/cover/key_video.py` num MP4/WebM "alfa empilhado" (cor em cima, alfa embaixo) e desenhado num canvas WebGL (`src/ui/coverVideo.js`).
+  - A imagem parada vira o 1º quadro do vídeo (`assets/video/fiki-wave-poster.webp`) e o canvas entra por cima no mesmo quadro: sem corte. O loop funde os últimos 0,4 s com o começo.
+  - Sem animação para quem pede menos movimento no sistema, em economia de dados, sem WebGL ou se o vídeo falhar: fica a capa original. O vídeo pausa com a aba em segundo plano e é descarregado ao tocar em Jogar.
+  - ~640 KB (MP4) / ~760 KB (WebM), carregados durante o logo, sem atrasar o jogo.
+- Botão "Conheça a Femik" na página inicial e no "Sobre" (link discreto para adultos, sem parâmetros de rastreamento). Página inicial adaptável a qualquer altura de tela.
+
+## v5.4 — comida e brinquedos independentes
 
 - Escolher uma comida: a geladeira prepara sozinha e a comida aparece no chão, mesmo que o Fiki esteja fazendo outra coisa. Se a criança não fizer mais nada até ficar pronta, o Fiki busca e SEGURA, sem comer sozinho.
 - O mesmo vale para os brinquedos: o baú solta o brinquedo e, se ninguém fizer mais nada, o Fiki pega e segura. Tocar num brinquedo ou numa comida no chão também faz ele pegar.
