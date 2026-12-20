@@ -257,16 +257,16 @@ def build_head(M):
     # contorno orgânico e arredondado, topo levemente achatado com um leve afundado no meio,
     # base mais estreita e cheia. ~70% da largura e ~55% da altura do casco.
     VIS_W, VIS_H, VIS_UP = 0.68, 0.66, 0.04
-    N_TOP, N_BOT = 2.3, 1.9
+    N_TOP, N_BOT = 2.0, 2.6
     def win(r, t):
         c, s_ = math.cos(t), math.sin(t)
         n = N_TOP if s_ >= 0 else N_BOT
         u = r * _sgnpow(c, 2 / n); v = r * _sgnpow(s_, 2 / n)
-        if v > 0:
-            v *= 1.0 - 0.16 * max(0.0, math.cos(u * math.pi / 2)) ** 2   # afundado no topo (feijão)
-        else:
-            u *= 1.0 - 0.18 * (-v)                                         # base mais estreita e cheia
+        if v < 0:
+            v *= 1.0 - 0.22 * max(0.0, math.cos(u * math.pi / 2)) ** 2   # feijão: base curva levemente para o centro
             v *= 0.95
+        else:
+            u *= 1.0 - 0.08 * v                                            # topo convexo, um pouco mais estreito
         return u, v
     def visor_pt(r, t, lift):
         u, v = win(r, t)
