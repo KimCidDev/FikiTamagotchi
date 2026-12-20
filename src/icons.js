@@ -31,6 +31,11 @@ export const ICONS = {
   sun: S(`<circle cx="24" cy="24" r="9" fill="#ffd36e" stroke="#e09a1a" stroke-width="2.2"/><g stroke="#ff9fd6" stroke-width="3.2" stroke-linecap="round"><path d="M24 5v5M24 38v5M5 24h5M38 24h5M10.5 10.5l3.5 3.5M34 34l3.5 3.5M10.5 37.5l3.5-3.5M34 14l3.5-3.5"/></g>`),
   moonDark: S(`<path d="M30 6a18 18 0 1 0 12 28A15 15 0 0 1 30 6z" fill="#c3b2ff" stroke="#6b3fd4" stroke-width="2.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.8" fill="#7ff3ff"/><circle cx="40" cy="8" r="1.4" fill="#ff9fd6"/>`),
   // Lixeira grande (desenho próprio, inspirada nos ícones de lixeira de computador)
+  broom: S(`<defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#f0a94b"/></linearGradient></defs>
+    <path d="M42 6 L33 30" stroke="#a996ef" stroke-width="5" stroke-linecap="round"/>
+    <path d="M28 28 L40 33 L35 47 C33 53 26 57 16 57 L12 55 C17 49 20 41 22 34 Z" fill="url(#bg1)" stroke="#2a175f" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M24 37 L18 52 M29 39 L24 55 M34 41 L31 54" stroke="#c9822e" stroke-width="2" stroke-linecap="round"/>
+    <path d="M27 29 L40 34" stroke="#3ee6f2" stroke-width="3.5" stroke-linecap="round"/>`, '0 0 64 64'),
   trash: S(`<defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9e2ff"/><stop offset="1" stop-color="#a996ef"/></linearGradient></defs>
     <path d="M12 16h24l-2.6 26a3 3 0 0 1-3 2.7H17.6a3 3 0 0 1-3-2.7z" fill="url(#tg)" stroke="#4a2597" stroke-width="2"/>
     <path d="M18 21l1 19M24 21v19M30 21l-1 19" stroke="#6b3fd4" stroke-width="2" stroke-linecap="round" opacity=".7"/>

@@ -312,39 +312,96 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     }
   }
 
-  async function orderFood(food) {
-    const tok = ++taskToken;
-    brain = { mode: 'task' }; speed = 0; sitTarget = 0;
-    if (held) release(ahead().x, ahead().z);
-    await turnToCamera(); if (tok !== taskToken) return;
-    hooks.sfx('blip');
-    runClip('watch');
-    await wait(500); if (tok !== taskToken) return;
-    // relógio pisca e manda o pedido para a geladeira
-    J.watch.material.color.set('#ffffff');
-    hooks.sfx('sparkle');
-    const from = new THREE.Vector3(); J.watch.getWorldPosition(from);
+  // ---------- v5.4: comida e brinquedos independentes do Fiki ----------
+  // A geladeira prepara a comida sozinha e o baú solta o brinquedo sozinho. Se o Fiki ficar parado o ciclo
+  // todo (isIdle: nenhuma outra ação da criança), ele mesmo busca e SEGURA — não come nem brinca sozinho.
+  // Se estiver fazendo outra coisa, o item fica no chão esperando.
+  const isFree = () => !held && brain.mode !== 'task' && !sleeping && powered;
+  async function orderFood(food, isIdle = () => true) {
+    const free = isFree() && !clip;
     const to = new THREE.Vector3(); props.fridge.screen.getWorldPosition(to);
-    await tronBeam(from, to, 0.7);
-    J.watch.material.color.set('#35e6f5');
-    if (tok !== taskToken) return;
+    if (free) {
+      // gesto do relógio só como enfeite (não prende o Fiki nem conta como ação)
+      runClip('watch');
+      await wait(500);
+      J.watch.material.color.set('#ffffff');
+      hooks.sfx('sparkle');
+      const from = new THREE.Vector3(); J.watch.getWorldPosition(from);
+      await tronBeam(from, to, 0.7);
+      J.watch.material.color.set('#35e6f5');
+    } else hooks.sfx('sparkle');
     props.fridge.order(food, 1.8);
     hooks.say(`${FOODS[food].label}… carregando!`, 1800);
-    await wait(1900); if (tok !== taskToken) return;
+    await wait(1900);
     props.fridge.ready();
     hooks.sfx('ding');
     const f = props.fridgeFront();
-    const item = props.spawnItem(food, 'full', f.x + 0.15, f.z + 0.1);
+    const n = props.items.filter((i) => i.state === 'full' && !i.held).length;
+    const item = props.spawnItem(food, 'full', f.x + 0.15 + (n % 3) * 0.17, f.z + 0.1 + Math.floor(n / 3) * 0.17);
     hooks.onWorld();
-    await goTo(f.x, f.z + 0.25, 0.25); if (tok !== taskToken) return;
-    await faceTo(item.pos.x, item.pos.z);
-    await runClip('pickup'); if (tok !== taskToken) return;
-    grab('item', item);
-    props.fridge.idle();
-    // volta para perto do centro, de frente para a criança, e "absorve" a comida digital
-    await goTo(rnd(-0.6, 0.6), rnd(0.3, 0.9), 0.2); if (tok !== taskToken) return;
+    setTimeout(() => props.fridge.idle(), 1400);
+    if (isIdle() && isFree()) await fetchHold('item', item);
+    else hooks.say(`${FOODS[food].label} pronto! Tá lá na geladeira.`, 1800);
+  }
+  async function bringToy(kind, isIdle = () => true) {
+    let ref, type;
+    const inChest = kind === 'ball' ? props.ball.inChest : props.toys[kind].inChest;
+    if (inChest) {
+      props.chest.setOpen(true); hooks.sfx('wake');
+      await wait(350);
+      if (kind === 'ball') props.popBall();
+      else {
+        props.toyOut(kind);
+        const c = props.chestFront(), toy = props.toys[kind];
+        const x = c.x + rnd(-0.28, 0.28), z = c.z + rnd(0.15, 0.35);
+        toy.pos.set(x, groundHeight(x, z), z);
+        hooks.sfx('pop');
+      }
+      hooks.onWorld();
+      await wait(650); props.chest.setOpen(false);
+      await wait(kind === 'ball' ? 700 : 250);
+    }
+    if (kind === 'ball') { ref = props.ball; type = 'ball'; } else { ref = props.toys[kind]; type = 'toy'; }
+    if (ref.held || held?.ref === ref) return;
+    if (isIdle() && isFree()) await fetchHold(type, ref);
+  }
+  // vai até o item, pega e fica segurando, de frente para a criança
+  async function fetchHold(type, ref) {
+    const tok = ++taskToken;
+    brain = { mode: 'task' }; speed = 0; sitTarget = 0;
+    if (held && held.ref !== ref) release(ahead().x, ahead().z);
+    if (held?.ref !== ref) {
+      await goTo(ref.pos.x, ref.pos.z, type === 'ball' ? 0.38 : 0.35); if (tok !== taskToken) return;
+      await faceTo(ref.pos.x, ref.pos.z);
+      await runClip('pickup'); if (tok !== taskToken) return;
+      const gone = type === 'item' ? !props.items.includes(ref) : type === 'toy' ? ref.inChest : ref.inChest;
+      if (gone || ref.held) return endTask(tok);
+      grab(type, ref);
+    }
     await turnToCamera();
-    await absorb(item, tok);
+    hooks.say(type === 'item' ? 'Peguei! O que eu faço?' : 'Peguei! Bora brincar?', 1600);
+    endTask(tok);
+  }
+  async function eatHeld() {
+    if (held?.type !== 'item' || held.ref.state !== 'full') return;
+    const tok = ++taskToken;
+    brain = { mode: 'task' }; speed = 0; sitTarget = 0;
+    await turnToCamera(); if (tok !== taskToken) return;
+    await absorb(held.ref, tok);
+  }
+  async function dropHeld() {
+    if (!held) return;
+    const tok = ++taskToken;
+    brain = { mode: 'task' }; speed = 0;
+    await runClip('drop');
+    const a = ahead(0.35);
+    release(a.x, a.z);
+    hooks.sfx('pop');
+    endTask(tok);
+  }
+  function playHeld() {
+    if (held?.type === 'toy') return useToy(held.ref.kind);
+    if (held?.type === 'ball') return playBall();
   }
 
   async function absorb(item, tok) {
@@ -914,7 +971,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
       if (!it.held && ray.intersectObject(it.mesh, false).length) { pickItem(it); return; }
     }
     for (const ty of Object.values(props.toys)) {
-      if (!ty.inChest && !ty.held && ray.intersectObject(ty.mesh, false).length) { hooks.playToy?.(ty.kind); return; }
+      if (!ty.inChest && !ty.held && ray.intersectObject(ty.mesh, false).length) { fetchHold('toy', ty); return; }
     }
     if (ray.intersectObjects([props.chest.hit, props.chest.lidHit], false).length) { if (hooks.openToys) hooks.openToys(); else openChest(); return; }
     if (ray.intersectObject(props.fridge.hit, false).length || ray.intersectObject(props.fridge.screen, false).length) { hooks.openFood(); return; }
@@ -989,10 +1046,17 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     getMess: () => props.mess(),
     worldSnapshot: () => props.snapshot(),
     // itens para a lixeira: o que ele segura, ou todos os restos no chão
-    trashCandidates() {
-      if (held?.type === 'item') return [held.ref];
-      return props.items.filter((i) => i.state === 'rest' && !i.held);
+    trashCandidates() { return props.items.filter((i) => !i.held); },   // v5.4: a lixeira só cuida das comidas
+    heldItem: () => (held?.type === 'item' ? held.ref : null),
+    heldInfo() {
+      if (!held) return null;
+      if (held.type === 'item') return { type: 'food', id: held.ref.food, state: held.ref.state };
+      if (held.type === 'toy') return { type: 'toy', id: held.ref.kind };
+      if (held.type === 'ball') return { type: 'toy', id: 'ball' };
+      return null;
     },
+    bringToy, eatHeld, dropHeld, playHeld,
+    toysLoose: () => props.toysOut().filter((k) => !props.toys[k].held).concat(props.ball.inChest || props.ball.held ? [] : ['ball']),
     itemScreen(it) {
       const v3 = it.mesh.position.clone(); v3.y += 0.15;
       v3.project(camera);

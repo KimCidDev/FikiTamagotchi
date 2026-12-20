@@ -344,12 +344,9 @@ function tronTo(from, onDone) {
   requestAnimationFrame(step);
 }
 trashBtn.addEventListener('click', async () => {
+  // v5.4: a lixeira só cuida das comidas; brinquedos são com a vassoura
   const list = current.trashCandidates?.() || [];
-  if (!list.length) {
-    // só brinquedos fora do baú: a lixeira manda o Fiki guardar tudo (brinquedo não vai para o lixo)
-    if ((current.toysOut?.() || []).length) { game.storeToys(); return; }
-    game.say('Tudo limpinho!', 1500); return;
-  }
+  if (!list.length) { game.say('Nenhuma comida no chão!', 1500); return; }
   for (const it of list) {
     sfx.charge();
     await new Promise((res) => tronTo(current.itemScreen(it), () => { current.trashItem(it); sfx.pop(); S.change({ tidy: 12 }); res(); }));
@@ -357,6 +354,80 @@ trashBtn.addEventListener('click', async () => {
   game.say(list.length > 1 ? 'Limpinho! Obrigado!' : 'Pro lixo!', 1600);
   game.refreshSuggestions();
 });
+
+// ---------- Vassoura (v5.4): guarda os brinquedos espalhados no baú ----------
+const broomBtn = $('#broom');
+broomBtn.innerHTML = ICONS.broom;
+broomBtn.addEventListener('click', () => {
+  if (offline) return;
+  if (!(current.toysLoose?.() || []).length) { game.say('Os brinquedos já estão no baú!', 1500); return; }
+  broomBtn.classList.remove('gulp'); void broomBtn.offsetWidth; broomBtn.classList.add('gulp');
+  game.storeToys();
+});
+
+// ---------- Balão do item na mão (v5.4) ----------
+// Quando o Fiki segura algo, um balão com o ícone acompanha ele. Tocar mostra o que fazer:
+// comida → Comer / Soltar; resto → Jogar fora / Soltar; brinquedo → Brincar / Soltar.
+const heldBubble = $('#heldBubble'), heldMenu = $('#heldMenu');
+let heldKey = '';
+function heldOptions(info) {
+  if (info.type === 'food') return info.state === 'full'
+    ? [['eat', 'Comer', ICONS.food], ['drop', 'Soltar', null]]
+    : [['trash', 'Jogar fora', ICONS.trash], ['drop', 'Soltar', null]];
+  return [['play', 'Brincar', ICONS.ball], ['drop', 'Soltar', null]];
+}
+function closeHeldMenu() { heldMenu.hidden = true; heldBubble.classList.remove('open'); }
+heldBubble.addEventListener('click', () => {
+  const info = current.heldInfo?.();
+  if (!info || offline) return;
+  if (!heldMenu.hidden) { closeHeldMenu(); return; }
+  heldMenu.innerHTML = '';
+  for (const [act, label, icon] of heldOptions(info)) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = `held-opt held-${act}`;
+    b.innerHTML = `${icon ? `<span class="ho-icon">${icon}</span>` : '<span class="ho-icon ho-drop">↓</span>'}<span>${label}</span>`;
+    b.addEventListener('click', () => {
+      closeHeldMenu();
+      if (act === 'trash') {
+        const it = current.heldItem?.(); if (!it) return;
+        sfx.charge();
+        tronTo(current.itemScreen(it), () => { current.trashItem(it); sfx.pop(); S.change({ tidy: 12 }); game.say('Pro lixo!', 1300); });
+      } else game.heldAction(act);
+    });
+    heldMenu.appendChild(b);
+  }
+  heldMenu.hidden = false; heldBubble.classList.add('open');
+  sfx.blip();
+});
+function updateHeldUI() {
+  const info = is3D() && started && !offline ? current.heldInfo?.() : null;
+  const key = info ? `${info.type}:${info.id}:${info.state || ''}` : '';
+  if (key !== heldKey) {
+    heldKey = key;
+    closeHeldMenu();
+    heldBubble.hidden = !info;
+    if (info) {
+      const sprite = info.type === 'food' ? FOODS[info.id][info.state === 'rest' ? 'rest' : 'full'] : TOYS[info.id].sprite;
+      heldBubble.innerHTML = '';
+      heldBubble.appendChild(spriteCanvas(sprite, 48));
+      heldBubble.classList.remove('pop'); void heldBubble.offsetWidth; heldBubble.classList.add('pop');
+    }
+  }
+  if (info) {
+    const p = current.point('top'), r = $('#stage').getBoundingClientRect();
+    const x = Math.min(r.width - 44, Math.max(44, p.x - r.left + 62));
+    const minTop = $('.status').getBoundingClientRect().bottom - r.top + 40;
+    const y = Math.max(minTop, p.y - r.top + 26);
+    heldBubble.style.left = `${x}px`; heldBubble.style.top = `${y}px`;
+    // menu abre para a direita do balão, sem cobrir o visor
+    const mw = heldMenu.offsetWidth || 196;
+    heldMenu.style.left = `${Math.min(r.width - mw - 8, Math.max(8, x - 31))}px`; heldMenu.style.top = `${y + 40}px`;
+  }
+  // vassoura aparece quando há brinquedo solto na ilha
+  const loose = is3D() && started ? (current.toysLoose?.() || []).length : 0;
+  broomBtn.hidden = !(is3D() && started) || offline;
+  broomBtn.classList.toggle('has-mess', loose > 0);
+}
 
 // Troca para o 3D (ilha) quando carregar. Se ficar lento, volta para o 2D.
 const app = $('#app');
@@ -388,6 +459,7 @@ try3D({ mount: $('#scene3d'), reducedMotion, worldState: S.get().world }).then((
   if (sleeping) current.setSleeping(true);
   // balão de fala acompanha a cabeça
   current.onFrame(() => {
+    updateHeldUI();
     const p = current.point('top');
     const r = $('#stage').getBoundingClientRect();
     bubble.style.left = `${p.x - r.left}px`;
@@ -399,7 +471,7 @@ try3D({ mount: $('#scene3d'), reducedMotion, worldState: S.get().world }).then((
   current.on('tooSlow', () => {
     current.destroy();
     app.classList.remove('is3d');
-    trashBtn.hidden = true;
+    trashBtn.hidden = true; broomBtn.hidden = true; heldBubble.hidden = true; closeHeldMenu();
     bubble.style.left = ''; bubble.style.top = '';
     current = create2D({ mount: $('#fikiSlot'), reducedMotion });
     current.onTap(tapFn);

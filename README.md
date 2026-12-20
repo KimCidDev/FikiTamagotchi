@@ -11,7 +11,17 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
-## v5.3 — revisão final da versão (atual)
+## v5.4 — comida e brinquedos independentes (atual)
+
+- Escolher uma comida: a geladeira prepara sozinha e a comida aparece no chão, mesmo que o Fiki esteja fazendo outra coisa. Se a criança não fizer mais nada até ficar pronta, o Fiki busca e SEGURA, sem comer sozinho.
+- O mesmo vale para os brinquedos: o baú solta o brinquedo e, se ninguém fizer mais nada, o Fiki pega e segura. Tocar num brinquedo ou numa comida no chão também faz ele pegar.
+- Com algo na mão, um balão com o ícone do item acompanha o Fiki. Tocar no balão mostra as opções:
+  - comida: Comer / Soltar;
+  - resto: Jogar fora / Soltar;
+  - brinquedo: Brincar / Soltar.
+- Vassoura em cima da lixeira: a vassoura guarda os brinquedos no baú; a lixeira só joga fora as comidas do chão.
+
+## v5.3 — revisão final da versão
 
 - **Corpo:**
   - alças da mochila nas laterais do tronco;

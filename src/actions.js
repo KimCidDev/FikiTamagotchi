@@ -99,8 +99,9 @@ export function createGame({ fiki, fx, room, ui }) {
     }
     S.care();
     if (fiki.orderFood) {
-      // 3D: pede no relógio → geladeira em 16 bits → comida digital → restos
-      fiki.orderFood(foodId);
+      // 3D (v5.4): a geladeira prepara sozinha. Se a criança não fizer mais nada até ficar pronto,
+      // o Fiki busca e segura; comer só quando a criança escolher no balão do item.
+      fiki.orderFood(foodId, () => token === t);
       return;
     }
     const r = fromEl.getBoundingClientRect();
@@ -424,7 +425,7 @@ export function createGame({ fiki, fx, room, ui }) {
         const messy = (fiki.getMess?.() || 0) > 0 && S.get().tidy < 45;
         if (messy && Math.random() < 0.5) {
           sfx.hm(); say(['Tá meio bagunçado…', 'Me ajuda a limpar?', 'Tem resto no chão!'][Math.floor(Math.random() * 3)]);
-          ui.suggest('trash');
+          if (fiki.trashCandidates?.().length) ui.suggest('trash');
           await fiki.play('tilt');
         } else if (m === 'sleepy' && Math.random() < 0.5) {
           sfx.yawn(); say(pick('sleepy')); await fiki.play('yawn');
@@ -449,7 +450,7 @@ export function createGame({ fiki, fx, room, ui }) {
     ui.suggest('rest', !resting && s.battery < 25);
     ui.suggest('eat', s.hunger < 30);
     ui.suggest('pet', s.happiness < 30);
-    ui.suggest('trash', s.tidy < 45 && (fiki.getMess?.() || 0) > 0);
+    ui.suggest('trash', s.tidy < 45 && (fiki.trashCandidates?.() || []).length > 0);   // vassoura acende sozinha com brinquedos soltos
     if (!resting && !offline && ['happy', 'sleepy', 'hungry'].includes(fiki.getExpression())) {
       fiki.setExpression(baseExpression());
     }
@@ -492,10 +493,33 @@ export function createGame({ fiki, fx, room, ui }) {
     }
     fiki.setExpression('playing'); sfx.giggle();
     say(TOY_LINES[kind] || pick('play'), 1600);
-    S.change({ happiness: 4 }); S.care();
-    if (fiki.useToy) fiki.useToy(kind);
+    S.care();
+    // 3D (v5.4): o baú solta o brinquedo; se a criança não fizer mais nada, o Fiki busca e segura
+    if (fiki.bringToy) fiki.bringToy(kind, () => token === t);
     else { await fiki.play(['jump', 'spin', 'dance'][Math.floor(Math.random() * 3)]); S.change({ happiness: 10, battery: -4 }); settle(t, 150); }
   }
+  // v5.4: o que fazer com o item que o Fiki está segurando (balão com o ícone)
+  async function heldAction(what) {
+    const info = fiki.heldInfo?.();
+    if (!info || offline) return;
+    const t = begin();
+    if (what === 'eat') {
+      if (S.get().hunger >= 95) { fiki.setExpression('happy'); say(pick('full')); return settle(t, 800); }
+      S.care();
+      await fiki.eatHeld();
+      settle(t, 600);
+    } else if (what === 'play') {
+      S.change({ happiness: 4 }); S.care();
+      fiki.setExpression('playing'); sfx.giggle();
+      say(TOY_LINES[info.id] || pick('play'), 1600);
+      await fiki.playHeld();
+    } else if (what === 'drop') {
+      say('Deixei aqui!', 1200);
+      await fiki.dropHeld();
+      settle(t, 300);
+    }
+  }
+
   function storeToys() {
     ui.closeSheets();
     if (offline) return;
@@ -526,6 +550,7 @@ export function createGame({ fiki, fx, room, ui }) {
 
   return {
     playToy,
+    heldAction,
     storeToys,
     setOffline,
     revive,
