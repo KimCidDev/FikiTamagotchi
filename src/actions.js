@@ -1,0 +1,386 @@
+import * as S from './state.js';
+import { sfx } from './audio.js';
+import { ICONS } from './icons.js';
+import { DIALOGUE, pickStart, pick } from './dialogue.js';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const FOODS = [
+  { id: 'apple', label: 'Maçã' },
+  { id: 'paoqueijo', label: 'Pão de queijo' },
+  { id: 'grapes', label: 'Uva' },
+  { id: 'pancake', label: 'Panqueca' },
+];
+const STAR_SPOTS = [
+  { x: 0.2, y: 0.22 }, { x: 0.84, y: 0.27 }, { x: 0.13, y: 0.83 }, { x: 0.86, y: 0.6 }, { x: 0.78, y: 0.88 },
+];
+
+export function createGame({ fiki, fx, room, ui }) {
+  let token = 0;           // cada ação nova "ganha" do retorno ao repouso da anterior
+  let resting = false;
+  let restTimer = null;
+  let mission = null;
+  let lastInteraction = Date.now();
+
+  // ---------- fala ----------
+  let bubbleTimer = null;
+  function say(text, ms = 2600) {
+    ui.bubble.textContent = text;
+    ui.bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => ui.bubble.classList.remove('show'), ms);
+    // boquinha mexendo + blips curtos
+    const words = Math.min(6, text.split(/\s+/).length);
+    for (let i = 0; i < words; i++) {
+      setTimeout(() => {
+        if (resting) return;
+        sfx.blip();
+        fiki.setMouth(i % 2 ? 'smile' : 'o');
+      }, i * 170);
+    }
+    setTimeout(() => { if (!resting) fiki.setMouth(null); }, words * 170 + 60);
+  }
+
+  // ---------- estado de repouso ----------
+  const baseExpression = () => {
+    if (resting) return 'sleep';
+    const m = S.mood();
+    return m === 'sleepy' ? 'sleepy' : m === 'hungry' ? 'hungry' : 'happy';
+  };
+  function settle(t, delay = 0) {
+    setTimeout(() => { if (t === token) fiki.setExpression(baseExpression()); }, delay);
+  }
+  const begin = () => { lastInteraction = Date.now(); return ++token; };
+
+  async function ensureAwake() {
+    if (!resting) return;
+    await wake();
+  }
+
+  // ---------- ações ----------
+  async function pet(e) {
+    const t = begin();
+    S.care();
+    if (resting) {
+      fx.hearts(fiki.point('head'), 2);
+      sfx.pop();
+      return;
+    }
+    fiki.setExpression('pet');
+    sfx.pop();
+    fx.hearts(fiki.point('head'), 5);
+    S.change({ happiness: 8 });
+    if (mission?.type === 'pet3') {
+      mission.count += 1;
+      say(mission.count < 3 ? `${mission.count}…` : 'Três!', 1200);
+      if (mission.count >= 3) { mission = null; await fiki.play('pet'); return victory(t, 'Resolvido! Obrigado!'); }
+    } else {
+      say(pick('pet'));
+    }
+    await fiki.play('pet');
+    settle(t, 200);
+  }
+
+  function openFood() {
+    if (resting) { ensureAwake().then(openFood); return; }
+    ui.openSheet('tray');
+    fiki.setExpression('curious');
+    sfx.hm();
+  }
+
+  async function eat(foodId, fromEl) {
+    ui.closeSheets();
+    const t = begin();
+    const st = S.get();
+    if (st.hunger >= 95) {
+      fiki.setExpression('happy');
+      say(pick('full'));
+      fx.hearts(fiki.point('belly'), 2);
+      await fiki.play('wobble');
+      return settle(t);
+    }
+    const r = fromEl.getBoundingClientRect();
+    const from = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    fiki.setExpression('curious');
+    fiki.setMouth('open');
+    await fx.fly(foodId, from, fiki.point('mouth'));
+    if (t !== token) return;
+    fiki.setExpression('eating');
+    const chew = fiki.play('chew');
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => { sfx.chew(); fiki.setMouth(i % 2 ? 'open' : 'smile'); fx.crumbs(fiki.point('mouth'), 3); }, i * 340);
+    }
+    S.change({ hunger: 18, battery: 3 });
+    S.care();
+    await chew;
+    fiki.setMouth(null);
+    fiki.setExpression('happy');
+    say(pick('eat'));
+    settle(t, 1200);
+  }
+
+  async function play() {
+    await ensureAwake();
+    const t = begin();
+    const st = S.get();
+    if (st.battery < 25) {
+      fiki.setExpression('sleepy');
+      sfx.yawn();
+      say(pick('sleepy'));
+      ui.suggest('rest');
+      await fiki.play('yawn');
+      if (t !== token) return;
+      fiki.setExpression('playing');
+      await fiki.play('hop');
+      S.change({ happiness: 8, battery: -2 });
+      return settle(t, 300);
+    }
+    const moves = ['jump', 'spin', 'dance'];
+    const move = moves[Math.floor(Math.random() * moves.length)];
+    fiki.setExpression('playing');
+    sfx.giggle();
+    say(pick('play'), 1800);
+    if (move === 'dance') fx.notes(fiki.point('head'));
+    else setTimeout(() => fx.stars(fiki.point('head'), 4), 400);
+    S.change({ happiness: 15, battery: -6 });
+    S.care();
+    await fiki.play(move);
+    settle(t, 150);
+  }
+
+  async function rest() {
+    if (resting) return wake();
+    const t = begin();
+    ui.closeSheets();
+    resting = true;
+    fiki.setExpression('sleepy');
+    sfx.yawn();
+    say(pick('rest'), 2200);
+    await fiki.play('yawn');
+    if (t !== token || !resting) return;
+    fiki.setSleeping(true);
+    fiki.setExpression('sleep');
+    ui.night(true);
+    room.setNight(true);
+    ui.charging(true);
+    const start = S.get().battery;
+    const target = Math.min(100, start + 40);
+    let ticks = 0;
+    clearInterval(restTimer);
+    restTimer = setInterval(() => {
+      ticks += 1;
+      S.change({ battery: 2 });
+      if (ticks % 3 === 0) fx.zzz(fiki.point('top'));
+      if (ticks % 6 === 0) sfx.zzz();
+      if (S.get().battery >= target || ticks >= 30) wake();
+    }, 400);
+  }
+
+  async function wake() {
+    if (!resting) return;
+    clearInterval(restTimer);
+    resting = false;
+    const t = begin();
+    ui.night(false);
+    room.setNight(false);
+    ui.charging(false);
+    fiki.setSleeping(false);
+    fiki.setExpression('wake');
+    sfx.wake();
+    fx.bolt(fiki.point('head'));
+    await fiki.play('wake');
+    say(pick('wake'));
+    fiki.setExpression('happy');
+    settle(t, 900);
+  }
+
+  function talk() {
+    if (resting) { ensureAwake().then(talk); return; }
+    begin();
+    showNode(pickStart({ hungry: S.get().hunger < 30 }));
+  }
+
+  function showNode(id) {
+    const node = DIALOGUE[id];
+    if (!node) return ui.closeSheets();
+    fiki.setExpression('curious');
+    say(node.line, 2200);
+    ui.showTalk(node.line, node.choices.map((c) => ({
+      label: c.label,
+      swatch: c.swatch,
+      onPick: () => react(c),
+    })));
+  }
+
+  async function react(choice) {
+    const r = choice.react || {};
+    const t = begin();
+    if (!choice.next || r.openFood) ui.closeSheets();
+    if (r.sfx) sfx[r.sfx]?.();
+    fiki.setExpression(r.expr || 'happy');
+    if (r.say) say(r.say);
+    if (r.hearts) fx.hearts(fiki.point('head'), 4);
+    if (r.notes) fx.notes(fiki.point('head'));
+    const delta = {};
+    if (r.happiness) delta.happiness = r.happiness;
+    if (r.battery) delta.battery = r.battery;
+    if (Object.keys(delta).length) S.change(delta);
+    await fiki.play(r.move || 'pet');
+    if (t !== token) return;
+    if (r.then === 'victory') return victory(t, 'Achei!');
+    if (r.openFood) return openFood();
+    if (choice.next) { await wait(500); return showNode(choice.next); }
+    settle(t, 300);
+  }
+
+  async function victory(t, text = 'Resolvido!') {
+    fiki.setExpression('victory');
+    sfx.fanfare();
+    fx.stars(fiki.point('head'), 7);
+    say(text);
+    S.change({ happiness: 10 });
+    await fiki.play('victory');
+    settle(t, 300);
+  }
+
+  // ---------- ideia / missões ----------
+  async function idea() {
+    await ensureAwake();
+    clearMission();
+    const t = begin();
+    fiki.setExpression('idea');
+    sfx.ding();
+    fx.bulb(fiki.point('top'));
+    say(pick('idea'), 1600);
+    await fiki.play('straighten');
+    if (t !== token) return;
+    const kinds = ['star', 'dance', 'pet3'];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    if (kind === 'star') missionStar(t);
+    else if (kind === 'dance') missionDance();
+    else { mission = { type: 'pet3', count: 0 }; fiki.setExpression('happy'); say('Faz 3 carinhos em mim!', 3000); }
+  }
+
+  function missionStar(t) {
+    mission = { type: 'star' };
+    fiki.setExpression('curious');
+    say('Ache a estrela escondida!', 3000);
+    const spot = STAR_SPOTS[Math.floor(Math.random() * STAR_SPOTS.length)];
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'hidden-star';
+    star.setAttribute('aria-label', 'Estrela escondida');
+    star.innerHTML = ICONS.star;
+    star.style.left = `${spot.x * 100}%`;
+    star.style.top = `${spot.y * 100}%`;
+    ui.stage.appendChild(star);
+    mission.el = star;
+    // Dica: depois de um tempo o Fiki olha para a estrela.
+    mission.hint = setTimeout(() => {
+      const r = star.getBoundingClientRect();
+      fiki.lookAt(r.left + r.width / 2, r.top + r.height / 2);
+      say('Psiu… olha ali!', 2000);
+      sfx.hm();
+    }, 6000);
+    star.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const r = star.getBoundingClientRect();
+      clearMission();
+      const tt = begin();
+      await fx.fly('star', { x: r.left + r.width / 2, y: r.top + r.height / 2 }, fiki.point('head'), 600);
+      fiki.lookReset();
+      victory(tt, 'Achou! Resolvido!');
+    });
+  }
+
+  function missionDance() {
+    mission = { type: 'dance' };
+    fiki.setExpression('playing');
+    ui.showTalk('Vamos dançar juntos?', [{
+      label: 'Dançar!',
+      onPick: async () => {
+        ui.closeSheets();
+        clearMission();
+        const t = begin();
+        sfx.giggle();
+        fx.notes(fiki.point('head'), 7);
+        say('Música!', 1500);
+        S.change({ happiness: 6, battery: -3 });
+        await fiki.play('dance');
+        if (t === token) victory(t, 'Que dança!');
+      },
+    }]);
+  }
+
+  function clearMission() {
+    if (mission?.el) mission.el.remove();
+    if (mission?.hint) clearTimeout(mission.hint);
+    mission = null;
+  }
+
+  // ---------- vida em repouso ----------
+  function idleLoop() {
+    setTimeout(async () => {
+      const quiet = Date.now() - lastInteraction > 7000;
+      if (quiet && !resting && !ui.sheetOpen()) {
+        const m = S.mood();
+        const t = token;
+        if (m === 'sleepy' && Math.random() < 0.5) {
+          sfx.yawn(); say(pick('sleepy')); await fiki.play('yawn');
+        } else if (m === 'hungry' && Math.random() < 0.5) {
+          sfx.tummy(); say(pick('hungry')); await fiki.play('wobble');
+        } else if (Math.random() < 0.5) {
+          const r = ui.stage.getBoundingClientRect();
+          fiki.lookAt(r.left + Math.random() * r.width, r.top + Math.random() * r.height * 0.6);
+          setTimeout(() => fiki.lookReset(), 1400);
+        } else {
+          fiki.setExpression('curious'); sfx.hm(); await fiki.play('tilt');
+          if (Math.random() < 0.4) say(pick('idle'), 1800);
+        }
+        if (t === token) fiki.setExpression(baseExpression());
+      }
+      idleLoop();
+    }, 9000 + Math.random() * 6000);
+  }
+
+  function refreshSuggestions() {
+    const s = S.get();
+    ui.suggest('rest', !resting && s.battery < 25);
+    ui.suggest('eat', s.hunger < 30);
+    ui.suggest('pet', s.happiness < 30);
+    if (!resting &&['happy', 'sleepy', 'hungry'].includes(fiki.getExpression())) {
+      fiki.setExpression(baseExpression());
+    }
+  }
+
+  function hello() {
+    fiki.setExpression(baseExpression());
+    setTimeout(async () => {
+      const m = S.mood();
+      if (m === 'sleepy') { say(pick('sleepy')); sfx.yawn(); return fiki.play('yawn'); }
+      if (m === 'hungry') { say(pick('hungry')); return fiki.play('wobble'); }
+      fiki.setExpression('victory');
+      say(pick('hello'));
+      await fiki.play('hop');
+      settle(token, 200);
+    }, 700);
+  }
+
+  function reset() {
+    clearMission();
+    if (resting) { clearInterval(restTimer); resting = false; fiki.setSleeping(false); ui.night(false); room.setNight(false); ui.charging(false); }
+    S.reset();
+    hello();
+  }
+
+  idleLoop();
+
+  return {
+    actions: { eat: openFood, play, pet: () => pet(), rest, talk, idea },
+    eatFood: eat,
+    pet,
+    hello,
+    reset,
+    refreshSuggestions,
+    isResting: () => resting,
+  };
+}
