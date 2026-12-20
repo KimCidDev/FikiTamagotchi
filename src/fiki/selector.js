@@ -18,11 +18,11 @@ export function create2D({ mount, reducedMotion }) {
   return createFiki2D({ mount, reducedMotion });
 }
 
-export async function try3D({ mount, reducedMotion }) {
+export async function try3D({ mount, reducedMotion, worldState }) {
   if (!want3D() || !hasWebGL2() || reducedMotion) return null;
   try {
     const { createFiki3D } = await import('./fiki3d.js');
-    const r3d = await createFiki3D({ mount, reducedMotion });
+    const r3d = await createFiki3D({ mount, reducedMotion, worldState });
     // espera a cena estabilizar e mede
     await new Promise((res) => setTimeout(res, 1800));
     const force = new URLSearchParams(location.search).get('3d') === '1'; // teste: força o 3D

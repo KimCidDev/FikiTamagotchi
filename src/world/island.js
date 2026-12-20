@@ -2,8 +2,24 @@
 // Referência visual: ilha plana com palmeiras finas, reflexo espelhado na água.
 import * as THREE from 'three';
 
-const SKY_DAY = { top: new THREE.Color('#3fbcc4'), mid: new THREE.Color('#8fd3d2'), hor: new THREE.Color('#e3e6e6') };
-const SKY_NIGHT = { top: new THREE.Color('#2d2a6e'), mid: new THREE.Color('#6a5aa8'), hor: new THREE.Color('#c9b7e6') };
+// Paleta Femik (rosa #ff6fd0 → violeta #9b7bff → ciano #3ee6f2, roxo profundo #3d1f86).
+// Modo claro = amanhecer; modo escuro = anoitecer; descanso = noite.
+const C = (h) => new THREE.Color(h);
+const PALETTES = {
+  dawn: {
+    top: C('#7fd4f4'), mid: C('#c3b2ff'), hor: C('#ffc6e6'), sea: C('#8ec3ec'), sun: C('#fff0f8'), sunGlow: C('#ff9fd8'),
+    sunI: 2.1, sunCol: C('#ffe1ef'), hemiSky: C('#fff0fb'), hemiGround: C('#6f9a45'), hemiI: 1.9, stars: 0, lamp: 0, exposure: 1.15, sunY: 4,
+  },
+  dusk: {
+    top: C('#160c3a'), mid: C('#43209a'), hor: C('#d257c8'), sea: C('#2c1f66'), sun: C('#ffb3e6'), sunGlow: C('#ff6fd0'),
+    sunI: 0.55, sunCol: C('#ff9ad8'), hemiSky: C('#7a64e0'), hemiGround: C('#26402a'), hemiI: 0.8, stars: 0.55, lamp: 1, exposure: 1.05, sunY: 0.6,
+  },
+  night: {
+    top: C('#0a0620'), mid: C('#26145e'), hor: C('#6d3fb0'), sea: C('#1b1446'), sun: C('#d9ccff'), sunGlow: C('#7a5ae0'),
+    sunI: 0.2, sunCol: C('#9d8cff'), hemiSky: C('#4a3a9a'), hemiGround: C('#1a2a1e'), hemiI: 0.5, stars: 1, lamp: 1, exposure: 1.0, sunY: -2,
+  },
+};
+const SKY_DAY = { top: PALETTES.dawn.top, mid: PALETTES.dawn.mid, hor: PALETTES.dawn.hor };
 
 // ruído suave barato (soma de senos), determinístico
 const n2 = (x, z) => Math.sin(x * 1.7 + z * 0.6) * 0.5 + Math.sin(x * 0.7 - z * 1.9) * 0.35 + Math.sin(x * 3.1 + z * 2.3) * 0.15;
@@ -32,6 +48,20 @@ function makeSky() {
   return new THREE.Mesh(geo, mat);
 }
 
+function makeSun() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const x = cv.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.95)');
+  g.addColorStop(0.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const m = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: '#fff0f8', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+  const sp = new THREE.Sprite(m);
+  sp.scale.set(26, 26, 1);
+  sp.position.set(-18, 4, -95);
+  return sp;
+}
+
 function makeStars() {
   const pts = [];
   for (let i = 0; i < 260; i++) {
@@ -52,7 +82,7 @@ function makeWater(horizon) {
     depthWrite: false,
     uniforms: {
       t: { value: 0 },
-      deep: { value: new THREE.Color('#62b9bd') },
+      deep: { value: PALETTES.dawn.sea.clone() },
       far: { value: horizon.clone() },
       camPos: { value: new THREE.Vector3() },
       night: { value: 0 },
@@ -205,6 +235,8 @@ export function createIsland(scene) {
   scene.add(sky);
   const stars = makeStars();
   scene.add(stars);
+  const sunSprite = makeSun();
+  scene.add(sunSprite);
   scene.fog = new THREE.Fog(SKY_DAY.hor.clone(), 14, 70);
 
   const hemi = new THREE.HemisphereLight('#e6fdff', '#6f9a45', 2.0);
@@ -248,39 +280,54 @@ export function createIsland(scene) {
   const water = makeWater(SKY_DAY.hor);
   scene.add(water);
 
-  let night = 0, nightTarget = 0;
-  const tmpTop = new THREE.Color(), tmpMid = new THREE.Color(), tmpHor = new THREE.Color();
-
+  // estado da paleta atual (interpola suavemente para a paleta-alvo)
+  const cur = {};
+  for (const [k, v] of Object.entries(PALETTES.dawn)) cur[k] = v instanceof THREE.Color ? v.clone() : v;
+  let mode = 'dawn', sleeping = false;
+  const target = () => PALETTES[sleeping ? 'night' : mode];
+  let settled = false;
+  function applyPalette(renderer) {
+    sky.material.uniforms.top.value.copy(cur.top);
+    sky.material.uniforms.mid.value.copy(cur.mid);
+    sky.material.uniforms.hor.value.copy(cur.hor);
+    scene.fog.color.copy(cur.hor);
+    water.material.uniforms.far.value.copy(cur.hor);
+    water.material.uniforms.deep.value.copy(cur.sea);
+    stars.material.opacity = cur.stars;
+    sun.intensity = cur.sunI; sun.color.copy(cur.sunCol);
+    hemi.intensity = cur.hemiI; hemi.color.copy(cur.hemiSky); hemi.groundColor.copy(cur.hemiGround);
+    sunSprite.material.color.copy(cur.sun).lerp(cur.sunGlow, 0.4);
+    sunSprite.position.y = cur.sunY;
+    if (renderer) renderer.toneMappingExposure = cur.exposure;
+  }
   return {
     world,
     mirror,
     ground: island,
     obstacles,
     // ponto de descanso: embaixo da palmeira maior
-    restSpot: { x: -0.2, z: -2.9 },
-    setNight(on) { nightTarget = on ? 1 : 0; },
-    update(t, dt, camera) {
+    restSpot: { x: 0.1, z: -2.6 },
+    setNight(on) { sleeping = on; settled = false; },
+    setMode(m) { mode = m === 'dusk' ? 'dusk' : 'dawn'; settled = false; },
+    getMode: () => mode,
+    darkness: () => cur.lamp,          // 0 no amanhecer, 1 no anoitecer/noite: liga a luz do Fiki
+    update(t, dt, camera, renderer) {
       for (const c of crowns) {
         c.crown.rotation.z = Math.sin(t * 0.8 + c.phase) * 0.04;
         c.crown.rotation.x = Math.sin(t * 0.6 + c.phase * 2) * 0.03;
       }
       water.material.uniforms.t.value = t;
       water.material.uniforms.camPos.value.copy(camera.position);
-      if (Math.abs(night - nightTarget) > 0.001) {
-        night += (nightTarget - night) * Math.min(1, dt * 1.2);
-        tmpTop.copy(SKY_DAY.top).lerp(SKY_NIGHT.top, night);
-        tmpMid.copy(SKY_DAY.mid).lerp(SKY_NIGHT.mid, night);
-        tmpHor.copy(SKY_DAY.hor).lerp(SKY_NIGHT.hor, night);
-        sky.material.uniforms.top.value.copy(tmpTop);
-        sky.material.uniforms.mid.value.copy(tmpMid);
-        sky.material.uniforms.hor.value.copy(tmpHor);
-        scene.fog.color.copy(tmpHor);
-        water.material.uniforms.far.value.copy(tmpHor);
-        water.material.uniforms.deep.value.set('#62b9bd').lerp(new THREE.Color('#4a3f8c'), night);
-        stars.material.opacity = night;
-        sun.intensity = 2.2 * (1 - night * 0.75);
-        hemi.intensity = 2.0 * (1 - night * 0.45);
-        hemi.color.set('#d8fbff').lerp(new THREE.Color('#b9a6ff'), night);
+      if (!settled) {
+        const tg = target();
+        const k = Math.min(1, dt * 1.4);
+        let diff = 0;
+        for (const key of Object.keys(cur)) {
+          if (cur[key] instanceof THREE.Color) { cur[key].lerp(tg[key], k); diff += Math.abs(cur[key].r - tg[key].r) + Math.abs(cur[key].b - tg[key].b); }
+          else { cur[key] += (tg[key] - cur[key]) * k; diff += Math.abs(cur[key] - tg[key]); }
+        }
+        applyPalette(renderer);
+        if (diff < 0.002) settled = true;
       }
     },
   };

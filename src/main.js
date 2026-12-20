@@ -5,6 +5,8 @@ import { paintRoom } from './room.js';
 import { createFx } from './fx.js';
 import { create2D, try3D } from './fiki/selector.js';
 import { createGame } from './actions.js';
+import { sfx } from './audio.js';
+import { FOODS, spriteCanvas } from './world/pixel.js';
 
 const $ = (s) => document.querySelector(s);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -37,7 +39,10 @@ const ui = {
   sheetOpen: () => sheets.some((s) => !s.hidden),
   night(on) { if (!is3D()) $('#night').classList.toggle('on', on); },
   charging(on) { document.querySelector('.meter[data-stat="battery"]').classList.toggle('charging', on); },
-  suggest(action, on = true) { document.querySelector(`.act[data-action="${action}"]`)?.classList.toggle('suggest', on); },
+  suggest(action, on = true) {
+    if (action === 'trash') { $('#trash').classList.toggle('has-mess', on); return; }
+    document.querySelector(`.act[data-action="${action}"]`)?.classList.toggle('suggest', on);
+  },
   showTalk(line, choices) {
     $('#talkLine').textContent = line;
     const box = $('#choices');
@@ -59,11 +64,12 @@ const game = createGame({ fiki, fx, room, ui });
 
 // Comidinhas
 const foods = $('#foods');
-[['apple', 'Maçã'], ['paoqueijo', 'Pão de queijo'], ['grapes', 'Uva'], ['pancake', 'Panqueca']].forEach(([id, label]) => {
+Object.entries(FOODS).forEach(([id, f]) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'food-btn';
-  b.innerHTML = `${ICONS[id]}<span>${label}</span>`;
+  b.appendChild(spriteCanvas(f.full, 64));
+  const span = document.createElement('span'); span.textContent = f.label; b.appendChild(span);
   b.addEventListener('click', () => game.eatFood(id, b));
   foods.appendChild(b);
 });
@@ -99,6 +105,21 @@ muteBtn.addEventListener('click', () => {
 });
 addEventListener('pointerdown', unlock, { passive: true });
 
+// Tema: claro = amanhecer, escuro = anoitecer. Começa pelo tema do aparelho.
+const themeBtn = $('#theme');
+const mqDark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => S.get().theme === 'dark' || (S.get().theme === 'auto' && mqDark.matches);
+function applyTheme() {
+  const dark = isDark();
+  $('#app').classList.toggle('dark', dark);
+  themeBtn.innerHTML = dark ? ICONS.moonDark : ICONS.sun;
+  themeBtn.setAttribute('aria-label', dark ? 'Anoitecer (tocar para amanhecer)' : 'Amanhecer (tocar para anoitecer)');
+  current.setMode?.(dark ? 'dusk' : 'dawn');
+  if (!is3D() && !game.isResting()) { $('#night').classList.toggle('on', dark); room2d.setNight(dark); }
+}
+themeBtn.addEventListener('click', () => { S.set({ theme: isDark() ? 'light' : 'dark' }); applyTheme(); sfx.sparkle(); });
+mqDark.addEventListener?.('change', applyTheme);
+
 // Sobre (adulto) + reiniciar segurando 2 s.
 $('#brand').addEventListener('click', () => ui.openSheet('about'));
 const hold = $('#resetHold');
@@ -116,7 +137,7 @@ hold.addEventListener('pointerdown', startHold);
 const meters = {};
 document.querySelectorAll('.meter').forEach((m) => (meters[m.dataset.stat] = m));
 S.subscribe((s) => {
-  for (const k of ['battery', 'hunger', 'happiness']) {
+  for (const k of ['battery', 'hunger', 'happiness', 'tidy']) {
     const m = meters[k];
     m.querySelector('.meter-fill').style.width = `${Math.max(6, s[k])}%`;
     m.setAttribute('aria-valuenow', String(Math.round(s[k])));
@@ -126,22 +147,88 @@ S.subscribe((s) => {
 });
 
 // Tempo passa devagar com o app aberto. Salva ao sair.
-setInterval(() => S.tick(1), 60_000);
+// a cada 20 s (com bagunça, o Ambiente cai mais rápido)
+setInterval(() => S.tick(1 / 3, current.getMess?.() || 0), 20_000);
 addEventListener('visibilitychange', () => { if (document.hidden) S.flush(); });
 addEventListener('pagehide', () => S.flush());
 
 game.hello();
+applyTheme();
+
+// ---------- Lixeira 2D com rastro Tron ----------
+const trashBtn = $('#trash');
+trashBtn.innerHTML = ICONS.trash;
+const tron = $('#tron');
+function tronTo(from, onDone) {
+  const st = $('#stage').getBoundingClientRect();
+  const tr = trashBtn.getBoundingClientRect();
+  const a = { x: from.x - st.left, y: from.y - st.top };
+  const b = { x: tr.left + tr.width / 2 - st.left, y: tr.top + tr.height * 0.35 - st.top };
+  // caminho em ângulos retos, como as motos de luz
+  const midY = a.y + (b.y - a.y) * 0.45;
+  const d = `M${a.x} ${a.y} V${midY} H${b.x} V${b.y}`;
+  const NS = 'http://www.w3.org/2000/svg';
+  const g = document.createElementNS(NS, 'g');
+  const glowP = document.createElementNS(NS, 'path');
+  const line = document.createElementNS(NS, 'path');
+  for (const [el, w, c, o] of [[glowP, 9, '#3ee6f2', 0.25], [line, 3, '#bff9ff', 1]]) {
+    el.setAttribute('d', d); el.setAttribute('fill', 'none'); el.setAttribute('stroke', c);
+    el.setAttribute('stroke-width', w); el.setAttribute('stroke-linecap', 'square'); el.setAttribute('opacity', o);
+    g.appendChild(el);
+  }
+  const packet = document.createElementNS(NS, 'rect');
+  packet.setAttribute('width', 12); packet.setAttribute('height', 12); packet.setAttribute('fill', '#ffffff');
+  packet.setAttribute('x', -6); packet.setAttribute('y', -6);
+  g.appendChild(packet);
+  tron.appendChild(g);
+  const len = line.getTotalLength();
+  [glowP, line].forEach((el) => { el.style.strokeDasharray = `${len}`; el.style.strokeDashoffset = `${len}`; });
+  const t0 = performance.now(), dur = 900;
+  const step = () => {
+    const u = Math.min(1, (performance.now() - t0) / dur);
+    const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+    [glowP, line].forEach((el) => (el.style.strokeDashoffset = `${len * (1 - e)}`));
+    const p = line.getPointAtLength(len * e);
+    packet.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${u * 360})`);
+    if (u < 1) requestAnimationFrame(step);
+    else {
+      onDone();
+      trashBtn.classList.remove('gulp'); void trashBtn.offsetWidth; trashBtn.classList.add('gulp');
+      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350 }).finished.then(() => g.remove());
+    }
+  };
+  requestAnimationFrame(step);
+}
+trashBtn.addEventListener('click', async () => {
+  const list = current.trashCandidates?.() || [];
+  if (!list.length) { game.say('Tudo limpinho!', 1500); return; }
+  for (const it of list) {
+    sfx.charge();
+    await new Promise((res) => tronTo(current.itemScreen(it), () => { current.trashItem(it); sfx.pop(); S.change({ tidy: 12 }); res(); }));
+  }
+  game.say(list.length > 1 ? 'Limpinho! Obrigado!' : 'Pro lixo!', 1600);
+  game.refreshSuggestions();
+});
 
 // Troca para o 3D (ilha) quando carregar. Se ficar lento, volta para o 2D.
 const app = $('#app');
 const bubble = $('#bubble');
-try3D({ mount: $('#scene3d'), reducedMotion }).then((r3d) => {
+try3D({ mount: $('#scene3d'), reducedMotion, worldState: S.get().world }).then((r3d) => {
   if (!r3d) return;
   const expr = current.getExpression();
   const sleeping = game.isResting();
   current.destroy();
   current = r3d;
   app.classList.add('is3d');
+  trashBtn.hidden = false;
+  current.setHooks({
+    say: (t, ms) => game.say(t, ms),
+    sfx: (n) => sfx[n]?.(),
+    change: (d) => S.change(d),
+    onWorld: () => { S.setWorld(current.worldSnapshot()); game.refreshSuggestions(); },
+    openFood: () => game.actions.eat(),
+  });
+  applyTheme();
   if (new URLSearchParams(location.search).get('debug') === '1') window.__fiki = current;
   current.onTap(tapFn);
   current.setExpression(expr);
@@ -159,6 +246,7 @@ try3D({ mount: $('#scene3d'), reducedMotion }).then((r3d) => {
   current.on('tooSlow', () => {
     current.destroy();
     app.classList.remove('is3d');
+    trashBtn.hidden = true;
     bubble.style.left = ''; bubble.style.top = '';
     current = create2D({ mount: $('#fikiSlot'), reducedMotion });
     current.onTap(tapFn);

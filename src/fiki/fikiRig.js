@@ -168,7 +168,8 @@ export function buildFiki({ faceTexture }) {
   visor.scale.set(0.31, 0.205, 0.1); visor.position.set(0, 0.0, 0.295);
   head.add(visor);
   const face = new THREE.Mesh(front, M.face);
-  face.scale.set(0.312, 0.207, 0.102); face.position.copy(visor.position);
+  face.name = 'keep_face';
+  face.scale.set(0.314, 0.208, 0.103); face.position.copy(visor.position);
   face.renderOrder = 3;
   head.add(face);
   J.face = face;
@@ -211,6 +212,19 @@ export function buildFiki({ faceTexture }) {
     sh.add(sleeve, cuff, hand, thumb);
     J[`arm${side}`] = sh;
     J[`hand${side}`] = hand;
+    const socket = new THREE.Object3D(); socket.name = `socket${side}`;
+    socket.position.set(0, -0.36, 0.05);
+    sh.add(socket);
+    J[`socket${side}`] = socket;
+    if (side === 'L') {
+      // relógio de pulso: onde o Fiki "pede" a comida
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.014, 8, 24), M.phones);
+      band.name = 'keep_watch_band'; band.rotation.x = Math.PI / 2; band.position.y = -0.235;
+      const wface = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.012, 0.045, 2, 0.006), new THREE.MeshBasicMaterial({ color: '#35e6f5', toneMapped: false }));
+      wface.name = 'keep_watch_face'; wface.position.set(0, -0.235, 0.082);
+      sh.add(band, wface);
+      J.watch = wface;
+    }
   }
 
   // --- pernas e tênis ---
@@ -240,7 +254,7 @@ export function buildFiki({ faceTexture }) {
   const x = cv.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(30,40,20,.45)'); gr.addColorStop(1, 'rgba(30,40,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012; shadow.name = 'keep_shadow';
   root.add(shadow);
   J.shadow = shadow;
 
@@ -255,6 +269,43 @@ export function buildFiki({ faceTexture }) {
   J.armR.userData.rest = J.armR.rotation.clone();
 
   return { root, J, materials: M };
+}
+
+// Troca as malhas primitivas pelas do GLB do Blender, peça por peça, mantendo as juntas
+// (e portanto toda a animação procedural). Os nomes dos ossos do Blender são os mesmos das juntas.
+const BONE_TO_JOINT = {
+  root: 'root', hips: 'hips', chest: 'chest', neck: 'neck', head: 'head', fin: 'fin',
+  'upperArm.L': 'armL', upperArmL: 'armL', 'upperArm.R': 'armR', upperArmR: 'armR',
+  'thigh.L': 'legL', thighL: 'legL', 'thigh.R': 'legR', thighR: 'legR',
+};
+export function applyGLB(rig, gltfScene) {
+  const { root, J } = rig;
+  // remove as primitivas visuais (mantém rosto, sombra, colisor, relógio)
+  const prim = [];
+  root.traverse((o) => { if (o.isMesh && !o.name.startsWith('keep_') && o.name !== 'fiki_hit') prim.push(o); });
+  prim.forEach((o) => o.parent.remove(o));
+  root.updateWorldMatrix(true, true);
+  gltfScene.updateWorldMatrix(true, true);
+  const meshes = [];
+  gltfScene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  const inv = new THREE.Matrix4();
+  for (const m of meshes) {
+    let p = m.parent, joint = null;
+    while (p && !joint) { joint = BONE_TO_JOINT[p.name] ? J[BONE_TO_JOINT[p.name]] : null; p = p.parent; }
+    joint = joint || J.chest;
+    const world = m.matrixWorld.clone();
+    inv.copy(joint.matrixWorld).invert();
+    const local = inv.multiply(world);
+    const clone = m.clone();
+    clone.matrixAutoUpdate = true;
+    local.decompose(clone.position, clone.quaternion, clone.scale);
+    if (m.name === 'visor' || m.name.startsWith('visor')) clone.renderOrder = 1;
+    if (m.name === 'fin' && clone.material) { // aleta mais luminosa, como nas referências
+      clone.material = clone.material.clone();
+      clone.material.emissive = new THREE.Color('#8a5cff'); clone.material.emissiveIntensity = 0.35;
+    }
+    joint.add(clone);
+  }
 }
 
 // Copia a pose de um rig para outro idêntico (usado no reflexo da água).

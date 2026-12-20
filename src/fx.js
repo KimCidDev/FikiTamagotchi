@@ -65,7 +65,7 @@ export function createFx(layer, { reducedMotion = false } = {}) {
     // Comida voa da bandeja até a boca.
     fly(icon, from, to, dur = 650) {
       const dx = to.x - from.x, dy = to.y - from.y;
-      return spawn(ICONS[icon], 'food', from.x, from.y, [
+      return spawn(ICONS[icon] || icon, 'food', from.x, from.y, [
         { transform: 'translate(0,0) scale(1)', opacity: 1 },
         { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 80}px) scale(.9)`, opacity: 1, offset: 0.5 },
         { transform: `translate(${dx}px,${dy}px) scale(.25)`, opacity: 0.2 },

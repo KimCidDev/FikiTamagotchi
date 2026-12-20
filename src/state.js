@@ -1,7 +1,9 @@
 import { load, save, wipe, DEFAULTS } from './storage.js';
 
-// Drenagem por HORA. Lenta de propósito.
-export const DRAIN_PER_HOUR = { battery: 4, hunger: 5, happiness: 3 };
+// Drenagem por HORA. Dobrada em 19/12 para pedir mais cuidado das crianças.
+export const DRAIN_PER_HOUR = { battery: 8, hunger: 10, happiness: 6, tidy: 4 };
+// Cada objeto fora do lugar (restos, bola fora do baú) faz o Ambiente cair mais rápido.
+export const MESS_PER_ITEM_PER_HOUR = 40;
 // Ausência longa nunca derruba abaixo disso: ele fica com soninho/fome, nunca "mal".
 export const ABSENCE_FLOOR = 22;
 // Dentro da sessão o piso é um pouco mais baixo, mas nunca zero.
@@ -56,18 +58,25 @@ export function care() {
   emit();
 }
 
-// Chamado a cada minuto com o app aberto.
-export function tick(minutes = 1) {
+// Chamado periodicamente com o app aberto. mess = objetos fora do lugar.
+export function tick(minutes = 1, mess = 0) {
   const f = minutes / 60;
   for (const k of Object.keys(DRAIN_PER_HOUR)) {
-    if (state[k] > SESSION_FLOOR) state[k] = Math.max(SESSION_FLOOR, state[k] - DRAIN_PER_HOUR[k] * f);
+    const rate = DRAIN_PER_HOUR[k] + (k === 'tidy' ? mess * MESS_PER_ITEM_PER_HOUR : 0);
+    if (state[k] > SESSION_FLOOR) state[k] = Math.max(SESSION_FLOOR, state[k] - rate * f);
   }
   emit();
 }
 
+export function setWorld(world) {
+  state.world = world;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => save(state), 400);
+}
+
 export function reset() {
   wipe();
-  state = { ...DEFAULTS, soundOn: state.soundOn };
+  state = { ...DEFAULTS, soundOn: state.soundOn, theme: state.theme, world: { items: [], ballOut: false, ball: null } };
   emit();
 }
 

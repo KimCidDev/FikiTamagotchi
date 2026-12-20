@@ -20,7 +20,10 @@
         <span class="brand-dot" aria-hidden="true"></span>
         <span>Fiki, <small>da Femik</small></span>
       </button>
-      <button class="icon-btn" id="mute" type="button" aria-label="Som ligado" aria-pressed="false"></button>
+      <div class="top-right">
+        <button class="icon-btn" id="theme" type="button" aria-label="Amanhecer ou anoitecer"></button>
+        <button class="icon-btn" id="mute" type="button" aria-label="Som ligado" aria-pressed="false"></button>
+      </div>
     </header>
 
     <section class="status" aria-label="Como o Fiki está">
@@ -36,6 +39,10 @@
         <span class="meter-icon" data-icon="heart"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
+      <div class="meter" data-stat="tidy" role="meter" aria-label="Ambiente" aria-valuemin="0" aria-valuemax="100">
+        <span class="meter-icon" data-icon="sparkle"></span>
+        <span class="meter-track"><span class="meter-fill"></span></span>
+      </div>
     </section>
 
     <main class="stage" id="stage">
@@ -45,6 +52,8 @@
       <div class="fiki-slot" id="fikiSlot"></div>
       <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
       <div class="fx" id="fx" aria-hidden="true"></div>
+      <svg class="tron" id="tron" aria-hidden="true"></svg>
+      <button type="button" class="trash" id="trash" aria-label="Lixeira: mandar os restos para a lixeira" hidden></button>
     </main>
 
     <nav class="actions" aria-label="Cuidar do Fiki">

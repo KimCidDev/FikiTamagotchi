@@ -52,13 +52,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .icon-btn svg { width: 30px; height: 30px; }
 
 /* Status */
-.status { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .meter {
   display: flex; align-items: center; gap: 6px;
   background: #fff; border-radius: 16px; padding: 6px 8px;
   box-shadow: 0 2px 0 #e0d5ff;
 }
-.meter-icon { width: 30px; height: 30px; flex: none; display: grid; place-items: center; }
+.meter-icon { width: 26px; height: 26px; flex: none; display: grid; place-items: center; }
 .meter-icon svg { width: 100%; height: 100%; }
 .meter-track { flex: 1; height: 14px; border-radius: 99px; background: #eee7ff; overflow: hidden; }
 .meter-fill { display: block; height: 100%; width: 50%; border-radius: 99px; transition: width .6s cubic-bezier(.3,1.4,.5,1); }
@@ -186,3 +186,31 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .app.is3d .top { grid-row: 1; } .app.is3d .status { grid-row: 2; } .app.is3d .actions { grid-row: 4; }
 .app.is3d { max-width: none; }
 .app.is3d .top, .app.is3d .status, .app.is3d .actions { width: 100%; max-width: 560px; margin: 0 auto; }
+
+.top-right { display: flex; gap: 8px; }
+.meter[data-stat="tidy"] .meter-fill { background: linear-gradient(90deg, #3ee6f2, #b8a4ff); }
+.food-btn canvas { width: 100%; height: 70%; image-rendering: pixelated; }
+
+/* Lixeira 2D + rastro Tron */
+.tron { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
+.trash {
+  position: absolute; right: 12px; bottom: calc(176px + var(--safe-b)); z-index: 4;
+  width: 78px; height: 78px; border-radius: 24px; border: 0; padding: 8px;
+  background: #ffffffd9; box-shadow: 0 4px 0 #d6c7ff, 0 8px 24px #3d1f8633; backdrop-filter: blur(6px);
+}
+.trash svg { width: 100%; height: 100%; }
+.trash.has-mess { box-shadow: 0 4px 0 #d6c7ff, 0 0 0 4px #7ff3ff99, 0 8px 24px #3d1f8633; }
+.trash.gulp { animation: gulp .35s ease; }
+@keyframes gulp { 40% { transform: scale(1.18) rotate(-6deg) } }
+
+/* Modo escuro = anoitecer */
+.app.dark .brand, .app.dark .meter, .app.dark .act, .app.dark .icon-btn, .app.dark .trash { background: #1d1242d9; color: #efe8ff; box-shadow: 0 4px 0 #0f0828; }
+.app.dark .brand, .app.dark .act { color: #efe8ff; }
+.app.dark .brand small { color: #c3b2ff; }
+.app.dark .meter-track { background: #ffffff1f; }
+.app.dark .icon-btn { border-color: #43209a; }
+.app.dark.is3d { background: #160c3a; }
+.app.dark .sheet-card { background: #1d1242f2; color: #efe8ff; }
+.app.dark .sheet-title, .app.dark .talk-line, .app.dark .choice { color: #efe8ff; }
+.app.dark .choice, .app.dark .food-btn { background: #2a1a5e; color: #efe8ff; box-shadow: 0 4px 0 #0f0828; }
+@media (max-height: 700px) { .trash { width: 64px; height: 64px; bottom: calc(150px + var(--safe-b)); } }

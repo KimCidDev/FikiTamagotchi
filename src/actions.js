@@ -2,14 +2,9 @@ import * as S from './state.js';
 import { sfx } from './audio.js';
 import { ICONS } from './icons.js';
 import { DIALOGUE, pickStart, pick } from './dialogue.js';
+import { FOODS, spriteCanvas } from './world/pixel.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const FOODS = [
-  { id: 'apple', label: 'Maçã' },
-  { id: 'paoqueijo', label: 'Pão de queijo' },
-  { id: 'grapes', label: 'Uva' },
-  { id: 'pancake', label: 'Panqueca' },
-];
 const STAR_SPOTS = [
   { x: 0.2, y: 0.22 }, { x: 0.84, y: 0.27 }, { x: 0.13, y: 0.83 }, { x: 0.86, y: 0.6 }, { x: 0.78, y: 0.88 },
 ];
@@ -98,11 +93,18 @@ export function createGame({ fiki, fx, room, ui }) {
       await fiki.play('wobble');
       return settle(t);
     }
+    S.care();
+    if (fiki.orderFood) {
+      // 3D: pede no relógio → geladeira em 16 bits → comida digital → restos
+      fiki.orderFood(foodId);
+      return;
+    }
     const r = fromEl.getBoundingClientRect();
     const from = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     fiki.setExpression('curious');
     fiki.setMouth('open');
-    await fx.fly(foodId, from, fiki.point('mouth'));
+    const img = `<img src="${spriteCanvas(FOODS[foodId].full, 64).toDataURL()}" style="width:100%;height:100%;image-rendering:pixelated" alt="">`;
+    await fx.fly(img, from, fiki.point('mouth'));
     if (t !== token) return;
     fiki.setExpression('eating');
     const chew = fiki.play('chew');
@@ -110,7 +112,6 @@ export function createGame({ fiki, fx, room, ui }) {
       setTimeout(() => { sfx.chew(); fiki.setMouth(i % 2 ? 'open' : 'smile'); fx.crumbs(fiki.point('mouth'), 3); }, i * 340);
     }
     S.change({ hunger: 18, battery: 3 });
-    S.care();
     await chew;
     fiki.setMouth(null);
     fiki.setExpression('happy');
@@ -133,6 +134,12 @@ export function createGame({ fiki, fx, room, ui }) {
       await fiki.play('hop');
       S.change({ happiness: 8, battery: -2 });
       return settle(t, 300);
+    }
+    if (fiki.ballOut?.() && Math.random() < 0.6) {
+      // 3D: com a bola fora do baú, brincar é jogar bola
+      S.change({ happiness: 4 });
+      fiki.playBall();
+      return;
     }
     const moves = ['jump', 'spin', 'dance'];
     const move = moves[Math.floor(Math.random() * moves.length)];
@@ -321,10 +328,15 @@ export function createGame({ fiki, fx, room, ui }) {
   function idleLoop() {
     setTimeout(async () => {
       const quiet = Date.now() - lastInteraction > 7000;
-      if (quiet && !resting && !ui.sheetOpen()) {
+      if (quiet && !resting && !ui.sheetOpen() && !fiki.isBusy?.()) {
         const m = S.mood();
         const t = token;
-        if (m === 'sleepy' && Math.random() < 0.5) {
+        const messy = (fiki.getMess?.() || 0) > 0 && S.get().tidy < 45;
+        if (messy && Math.random() < 0.5) {
+          sfx.hm(); say(['Tá meio bagunçado…', 'Me ajuda a limpar?', 'Tem resto no chão!'][Math.floor(Math.random() * 3)]);
+          ui.suggest('trash');
+          await fiki.play('tilt');
+        } else if (m === 'sleepy' && Math.random() < 0.5) {
           sfx.yawn(); say(pick('sleepy')); await fiki.play('yawn');
         } else if (m === 'hungry' && Math.random() < 0.5) {
           sfx.tummy(); say(pick('hungry')); await fiki.play('wobble');
@@ -347,6 +359,7 @@ export function createGame({ fiki, fx, room, ui }) {
     ui.suggest('rest', !resting && s.battery < 25);
     ui.suggest('eat', s.hunger < 30);
     ui.suggest('pet', s.happiness < 30);
+    ui.suggest('trash', s.tidy < 45 && (fiki.getMess?.() || 0) > 0);
     if (!resting &&['happy', 'sleepy', 'hungry'].includes(fiki.getExpression())) {
       fiki.setExpression(baseExpression());
     }

@@ -11,7 +11,17 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
-## v2 — ilha 3D (atual)
+## v3 — ilha viva (atual)
+- **Fiki do Blender** (`assets/models/fiki-blockout.glb`) encaixado nas juntas do rig procedural: os passeios e gestos de NPC continuam iguais.
+- **Céu com o degradê Femik:** modo claro = **amanhecer** (rosa → lilás → ciano); modo escuro = **anoitecer** (roxo profundo com brilho magenta). O app começa pelo tema do aparelho, e o botão sol/lua alterna. No escuro, o Fiki acende um **holofote no visor** que ilumina o chão.
+- **Barras caem 2× mais rápido.** Nova barra **Ambiente**: cada coisa fora do lugar (restos, bola fora do baú) faz ela cair bem mais rápido.
+- **Comida digital-analógica:** Comer → bandeja com ícones 16 bits → o Fiki pede no **relógio de pulso** → **feixe Tron** até a **geladeira com visor touch**, que mostra a comida em pixel com barra de carregamento → a comida **materializa em voxels** → o Fiki busca, volta e **absorve como dados pelo visor** → sobram os **restos** no chão.
+- **Baú com bola de futebol** e física simples (gravidade, quique, atrito, paredes). Tocar no baú solta a bola; tocar de novo faz o Fiki buscar e guardar. Tocar na bola, ou Brincar com a bola fora, faz ele chutar.
+- **Pegar e soltar:** tocar num resto faz o Fiki pegar; tocar no chão com algo na mão faz ele levar e soltar ali.
+- **Lixeira 2D:** manda os restos (ou o que ele segura) para a lixeira com um **rastro estilo Tron** em ângulos retos.
+- Restos e bola são salvos no aparelho (save v2, com migração do v1).
+
+## v2 — ilha 3D
 - **Cenário 1: ilha de grama** no mar calmo, céu turquesa, neblina de profundidade, palmeiras balançando e reflexo espelhado na água. À noite (quando o Fiki descansa), o céu vai para o crepúsculo lilás e aparecem estrelas.
 - **Fiki 3D montado por código** (`src/fiki/fikiRig.js`) nas proporções das vistas dos vídeos. É um blockout vivo, que vai ser trocado pelo GLB do Blender mantendo os nomes das juntas.
 - **Comportamento de NPC:** passeia pela ilha, olha em volta, acena, encara a câmera, senta embaixo da palmeira quando está com sono. O olhar chega antes do corpo, e a aleta balança com mola.
