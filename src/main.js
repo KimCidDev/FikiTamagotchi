@@ -186,6 +186,19 @@ const stopHold = () => { holdAnim?.cancel(); holdAnim = null; };
 hold.addEventListener('pointerdown', startHold);
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => hold.addEventListener(ev, stopHold));
 
+// Link para o site da Femik (para o adulto): segurar 1,5 s destrava o botão que abre o site.
+// O navegador só abre aba nova com um toque direto, por isso o segundo toque é no link de verdade.
+const siteHold = $('#siteHold'), siteGo = $('#siteGo');
+let siteAnim = null;
+siteHold.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  siteAnim = siteHold.querySelector('.hold-fill').animate([{ width: '0%' }, { width: '100%' }], { duration: 1500, fill: 'forwards' });
+  siteAnim.finished.then(() => { siteAnim = null; siteHold.hidden = true; siteGo.hidden = false; sfx.ding(); }, () => {});
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => siteHold.addEventListener(ev, () => { siteAnim?.cancel(); siteAnim = null; }));
+siteGo.addEventListener('click', () => setTimeout(() => { siteGo.hidden = true; siteHold.hidden = false; ui.closeSheets(); }, 300));
+$('#brand').addEventListener('click', () => { siteGo.hidden = true; siteHold.hidden = false; });
+
 // Status
 // v5.2: insígnias com a cor do estado (no celular só elas aparecem; o toque mostra a barra em destaque)
 const STATES = { good: 'Muito bom', ok: 'Ok', warn: 'Cuidado', crit: 'Crítico' };

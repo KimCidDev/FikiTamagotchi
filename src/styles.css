@@ -402,3 +402,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ho-icon svg { width: 100%; height: 100%; }
 .ho-drop { font-size: 1.4rem; color: var(--cyan); }
 @media (prefers-reduced-motion: reduce) { .held-bubble.pop, .held-menu { animation: none; } }
+
+/* ---------- v5.5: caminho para o site da Femik (para adultos) ---------- */
+.home-actions { flex-wrap: wrap; gap: 12px; }
+.femik-link { font-size: 1rem; padding: 16px 26px; }
+.femik-link svg { opacity: .8; }
+.maker { margin: 6px 0 12px; padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: rgba(255,255,255,.04); text-align: center; }
+.maker-logo { height: 26px; width: auto; margin: 2px auto 8px; display: block; }
+.maker .small { margin: 0 0 10px; }
+.hold-site { border-color: rgba(34,211,238,.5); margin: 0; }
+.hold-site .hold-fill { background: rgba(34,211,238,.22); }
+.site-go { margin: 0; }
+@media (max-width: 760px) { .home-actions { flex-direction: column; align-items: center; } .femik-link { padding: 14px 24px; } }
+.brand-info { color: var(--muted); margin-left: -2px; }
+.sheet-card a.site-go, .sheet-card a.site-go:visited { color: #fff; text-decoration: none; }
