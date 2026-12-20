@@ -94,7 +94,7 @@ def make_materials():
         "glow": mat("eyes_cyan_emissive", "#35e6f5", rough=0.3, emis="#35e6f5", emis_strength=4.0),
         "string": mat("hoodie_string", "#efeaf6", rough=0.5),
         "tip": mat("string_tip", "#b9b4c6", rough=0.3, metal=0.7),
-        "fin": vcol_mat("fin_gradient"),
+        "fin": vcol_mat("fin_gradient", rough=0.45, coat=0.15),
         "logo": image_mat("femik_symbol", os.path.join(REFS, "femik_F.png")),
     }
 
@@ -392,16 +392,19 @@ def build_fin(M):
     curva para o centro embaixo. Ponta arredondada, nem fina nem tão larga quanto a barriga.
     Degradê: azul claro na raiz → violeta na ponta."""
     top = HEAD_C[1] + HEAD_B
-    P0 = Vector((0.11, top - 0.05, -0.05))
-    P1 = Vector((0.17, top + 0.10, -0.01))
-    P2 = Vector((0.0, top + 0.15, 0.04))
-    P3 = Vector((-0.31, top + 0.10, 0.08))
+    # v9: arco em meia-lua. Raiz bem à direita subindo quase na vertical, topo do arco à direita do centro,
+    # ponta desce até perto do casco do lado esquerdo (cai para o lado).
+    P0 = Vector((0.19, top - 0.06, -0.06))
+    P1 = Vector((0.21, top + 0.17, -0.03))
+    P2 = Vector((-0.17, top + 0.22, 0.03))
+    P3 = Vector((-0.37, top + 0.0, 0.09))
     def bez(s):
         a = (1 - s) ** 3; b = 3 * (1 - s) ** 2 * s; c = 3 * (1 - s) * s ** 2; d = s ** 3
         return P0 * a + P1 * b + P2 * c + P3 * d
     NS, NC = 56, 28
-    base_c, mid_c, tip_c = Vector(hexrgb("#7ad8f7")[:3]), Vector(hexrgb("#7f8ff2")[:3]), Vector(hexrgb("#9d5fe6")[:3])
-    TH_ROOT, TH_MAX, S_MAX, S_CAP = 0.034, 0.088, 0.6, 0.84
+    STOPS = [(0.0, "#74e2f6"), (0.3, "#a9b6f3"), (0.62, "#a08ae8"), (1.0, "#d978d8")]   # medido no frame: azul-claro → lavanda → violeta-rosado
+    STOPS = [(t, Vector(hexrgb(h)[:3])) for t, h in STOPS]
+    TH_ROOT, TH_MAX, S_MAX, S_CAP = 0.034, 0.086, 0.55, 0.9
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Col")
     rows = []
@@ -417,7 +420,7 @@ def build_fin(M):
         g = min(1.0, s_ / S_MAX)
         th = TH_ROOT + (TH_MAX - TH_ROOT) * (math.sin(g * math.pi / 2) ** 1.4)
         if s_ > S_MAX:
-            th = TH_MAX - (TH_MAX - 0.066) * ((s_ - S_MAX) / (1 - S_MAX))   # ponta: ~0.05, menos que a barriga
+            th = TH_MAX - (TH_MAX - 0.07) * ((s_ - S_MAX) / (1 - S_MAX))   # ponta: ~0.05, menos que a barriga
         if s_ > S_CAP:                                                     # tampa arredondada
             th *= math.sqrt(max(0.0, 1 - ((s_ - S_CAP) / (1 - S_CAP)) ** 2))
         w = th * 1.35                                                      # profundidade (frente-trás)
@@ -443,7 +446,9 @@ def build_fin(M):
     for face in bm.faces:
         for l in face.loops:
             s_ = vidx.get(l.vert, 0.5)
-            c = base_c.lerp(mid_c, s_ * 2) if s_ < 0.5 else mid_c.lerp(tip_c, (s_ - 0.5) * 2)
+            for (t0, c0), (t1, c1) in zip(STOPS, STOPS[1:]):
+                if s_ <= t1:
+                    c = c0.lerp(c1, (s_ - t0) / (t1 - t0)); break
             l[col] = (*c, 1.0)
     fin = mesh_from_bm("fin", bm, M["fin"])
     return [fin]
