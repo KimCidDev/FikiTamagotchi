@@ -79,12 +79,15 @@ def vcol_mat(name, rough=0.25, coat=1.0):
 
 def make_materials():
     return {
-        "shell": mat("shell_lilac", "#f7f4fc", rough=0.3, coat=0.6),
-        "visor": mat("visor_black", "#07040f", rough=0.06, coat=1.0, metal=0.1),
-        "hoodie": mat("hoodie_purple", "#5b2fb8", rough=0.92, sheen=0.5),
-        "hoodieDark": mat("hoodie_purple_dark", "#4a2597", rough=0.95, sheen=0.4),
-        "phones": mat("headphones_purple", "#6a43cf", rough=0.38, coat=0.4),
-        "ring": mat("headphones_ring", "#b49cff", rough=0.3, emis="#6b4be0", emis_strength=0.6),
+        "shell": mat("shell_lilac", "#ede6f7", rough=0.28, coat=0.7),
+        "visor": mat("visor_black", "#06030e", rough=0.05, coat=1.0, metal=0.15),
+        "hoodie": mat("hoodie_purple", "#5a3196", rough=0.9, sheen=0.6),
+        "hoodieDark": mat("hoodie_purple_dark", "#452479", rough=0.95, sheen=0.5),
+        "phones": mat("headphones_purple", "#4f2fb0", rough=0.38, coat=0.5),
+        "phonesDark": mat("headphones_purple_dark", "#2a175f", rough=0.5, coat=0.3),
+        "phonesCore": mat("headphones_core", "#140a33", rough=0.2, coat=0.8),
+        "rim": mat("visor_rim", "#2b1866", rough=0.35, coat=0.6),
+        "ring": mat("headphones_ring", "#8f78e8", rough=0.3, emis="#6b4be0", emis_strength=0.3),
         "skin": mat("skin_white", "#f4f1f8", rough=0.42, coat=0.3),
         "upper": mat("sneakers", "#5a33b0", rough=0.6),
         "sole": mat("sneakers_sole", "#f3f0f8", rough=0.6),
@@ -198,141 +201,418 @@ def place(o, pos3, rot=(0, 0, 0)):
     return o
 
 # ---------------- peças ----------------
-def build_head(M):
-    f = lambda v, e: math.copysign(abs(v) ** e, v)
-    # casco superelipsoide: largura 0.82, altura 0.62, profundidade 0.74 (three)
-    shell = uv_sphere("head_shell", M["shell"], 64, 40,
-                      lambda c: Vector((f(c.x, 0.78) * 0.41, f(c.y, 0.8) * 0.37, f(c.z, 0.85) * 0.31)))
-    add_mod(shell, "SUBSURF", levels=1, render_levels=2)
-    place(shell, (0, 1.17, 0))
-    # visor: meia-esfera achatada, saliente na frente
+# ---------------- cabeça (v2: medida nas vistas dos vídeos e nas imagens 2D) ----------------
+HEAD_C = (0.0, 1.40, 0.0)   # v3: medido no frame de frente (pescoço visível entre capuz e cabeça)          # centro da cabeça (three)
+HEAD_A, HEAD_B, HEAD_D = 0.42, 0.335, 0.39   # semi-eixos: largura, altura, profundidade
+HEAD_E1, HEAD_E2 = 0.82, 0.78      # expoentes do superelipsoide (vertical, horizontal)
+
+def _sgnpow(v, e):
+    return math.copysign(abs(v) ** e, v)
+
+def head_point(phi, theta, inflate=1.0):
+    """Ponto no casco (coordenadas three, relativas ao centro). phi = latitude, theta = longitude (pi/2 = frente)."""
+    cp, sp = math.cos(phi), math.sin(phi)
+    x = HEAD_A * _sgnpow(cp, HEAD_E1) * _sgnpow(math.cos(theta), HEAD_E2)
+    y = HEAD_B * _sgnpow(sp, HEAD_E1)
+    z = HEAD_D * _sgnpow(cp, HEAD_E1) * _sgnpow(math.sin(theta), HEAD_E2)
+    return Vector((x * inflate, y * inflate, z * inflate))
+
+def head_radius_dir(d):
+    """Distância do centro até o casco na direção d (three)."""
+    ax, ay, az = abs(d.x) / HEAD_A + 1e-9, abs(d.y) / HEAD_B + 1e-9, abs(d.z) / HEAD_D + 1e-9
+    f = (ax ** (2 / HEAD_E2) + az ** (2 / HEAD_E2)) ** (HEAD_E2 / HEAD_E1) + ay ** (2 / HEAD_E1)
+    return f ** (-HEAD_E1 / 2)
+
+def grid_mesh(name, material, fn, nu, nv, closed_u=False, uv=True, smooth=True):
+    """Malha a partir de fn(i/nu, j/nv) -> Vector (three); u em volta, v de baixo p/ cima."""
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=32, radius=1.0)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y > 0.02], context='VERTS')
-    for v in bm.verts:
-        v.co = Vector((v.co.x * 0.31, v.co.y * 0.1, v.co.z * 0.205))
+    rows = []
+    cu = nu if closed_u else nu + 1
+    for j in range(nv + 1):
+        row = []
+        for i in range(cu):
+            p = fn(i / nu, j / nv)
+            row.append(bm.verts.new(V(*p)))
+        rows.append(row)
+    uvl = bm.loops.layers.uv.new("UVMap") if uv else None
+    for j in range(nv):
+        for i in range(nu if closed_u else nu):
+            i2 = (i + 1) % cu if closed_u else i + 1
+            f = bm.faces.new((rows[j][i], rows[j][i2], rows[j + 1][i2], rows[j + 1][i]))
+            if uvl:
+                for l, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
+                    l[uvl].uv = (a / nu, b / nv)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    return mesh_from_bm(name, bm, material, smooth)
+
+def build_head(M):
+    cx, cy, cz = HEAD_C
+    # casco: superelipsoide (mais "tela de TV" que esfera)
+    shell = grid_mesh("head_shell", M["shell"],
+                      lambda u, v: head_point(-math.pi / 2 + v * math.pi, u * 2 * math.pi) + Vector(HEAD_C),
+                      80, 48, closed_u=True)
+
+    # visor: janela em superelipse ACOMPANHANDO a curva do casco (rente, não saliente).
+    VIS_W, VIS_H, VIS_N, VIS_UP = 1.1, 0.8, 2.8, 0.07   # meia-largura e meia-altura (rad), expoente, deslocamento p/ cima
+    def win(r, t):
+        c, s_ = math.cos(t), math.sin(t)
+        u = r * _sgnpow(c, 2 / VIS_N); v = r * _sgnpow(s_, 2 / VIS_N)
+        v = v * (0.94 if v < 0 else 1.0)          # base um pouco mais reta
+        return u, v
+    def visor_pt(r, t, lift):
+        u, v = win(r, t)
+        return head_point(VIS_UP + v * VIS_H, math.pi / 2 - u * VIS_W, 1.0 + lift) + Vector(HEAD_C)
+    bm = bmesh.new()
+    NR, NT = 14, 96
+    uvl = bm.loops.layers.uv.new("UVMap")
+    center = bm.verts.new(V(*visor_pt(0, 0, 0.012)))
+    rings = []
+    for k in range(1, NR + 1):
+        r = k / NR
+        lift = 0.012 - 0.004 * r ** 4           # leve abaulado, encosta no casco na borda
+        rings.append([bm.verts.new(V(*visor_pt(r, 2 * math.pi * i / NT, lift))) for i in range(NT)])
+    def uvof(vert_r, t):
+        u, v = win(vert_r, t)
+        return (0.5 + u * 0.5, 0.5 + v * 0.5)
+    for i in range(NT):
+        t0, t1 = 2 * math.pi * i / NT, 2 * math.pi * (i + 1) / NT
+        f = bm.faces.new((center, rings[0][i], rings[0][(i + 1) % NT]))
+        for l, uvv in zip(f.loops, ((0.5, 0.5), uvof(1 / NR, t0), uvof(1 / NR, t1))): l[uvl].uv = uvv
+        for k in range(NR - 1):
+            f = bm.faces.new((rings[k][i], rings[k + 1][i], rings[k + 1][(i + 1) % NT], rings[k][(i + 1) % NT]))
+            r0, r1 = (k + 1) / NR, (k + 2) / NR
+            for l, uvv in zip(f.loops, (uvof(r0, t0), uvof(r1, t0), uvof(r1, t1), uvof(r0, t1))): l[uvl].uv = uvv
     visor = mesh_from_bm("visor", bm, M["visor"])
-    place(visor, (0, 1.17, 0.295))
-    parts = [shell, visor]
-    # fones
+    # aro escuro em volta do visor
+    rim_pts = [visor_pt(1.0, 2 * math.pi * i / 128, 0.006) for i in range(128)]
+    rim = tube_through("visor_rim", M["rim"], rim_pts, 0.011, closed=True)
+    parts = [shell, visor, rim]
+
+    # fones: almofada + placa + disco com o F + aro claro, um pouco para trás
     for sx in (-1, 1):
-        cup = cylinder(f"phone_cup.{'L' if sx > 0 else 'R'}", M["phones"], 0.15, 0.14, 0.1)
-        add_mod(cup, "BEVEL", width=0.02, segments=3, limit_method='ANGLE')
-        cup.rotation_euler = (0, math.pi / 2, 0)
-        cup.location = V(sx * 0.395, 1.16, -0.01)
-        ring = torus(f"phone_ring.{'L' if sx > 0 else 'R'}", M["ring"], 0.11, 0.018)
-        ring.rotation_euler = (0, math.pi / 2, 0)
-        ring.location = V(sx * 0.447, 1.16, -0.01)
-        lg = plane(f"phone_logo.{'L' if sx > 0 else 'R'}", M["logo"], 0.13, 0.13)
+        side = 'L' if sx > 0 else 'R'
+        d = Vector((sx, -0.05, -0.16)).normalized()
+        rr = head_radius_dir(d)
+        base = Vector(HEAD_C) + d * (rr - 0.01)
+        def disc(name, mat, r1, r2, depth, off):
+            o = cylinder(name, mat, r1, r2, depth, 40)
+            add_mod(o, "BEVEL", width=min(0.02, depth * 0.35), segments=3, limit_method='ANGLE')
+            o.rotation_euler = (0, sx * math.pi / 2, 0)
+            o.location = V(base.x + sx * off, base.y, base.z)
+            return o
+        cushion = torus(f"phone_cushion.{side}", M["phonesDark"], 0.14, 0.046, segs=48, rsegs=16)
+        cushion.rotation_euler = (0, math.pi / 2, 0); cushion.location = V(base.x + sx * 0.03, base.y, base.z)
+        plate = disc(f"phone_cup.{side}", M["phones"], 0.178, 0.168, 0.07, 0.072)
+        inner = disc(f"phone_inner.{side}", M["phonesCore"], 0.128, 0.128, 0.02, 0.11)
+        ring = torus(f"phone_ring.{side}", M["ring"], 0.17, 0.008, segs=64, rsegs=8)
+        ring.rotation_euler = (0, math.pi / 2, 0); ring.location = V(base.x + sx * 0.106, base.y, base.z)
+        lg = plane(f"phone_logo.{side}", M["logo"], 0.15, 0.15)
         lg.rotation_euler = (math.pi / 2, 0, sx * math.pi / 2)
-        lg.location = V(sx * 0.449, 1.16, -0.01)
-        parts += [cup, ring, lg]
+        lg.location = V(base.x + sx * 0.12, base.y, base.z)
+        parts += [cushion, plate, inner, ring, lg]
+
+    # tiara: arco roxo por cima da cabeça, ligando os fones (atrás da aleta)
+    band_pts = []
+    for i in range(41):
+        a = -1.32 + 2.64 * i / 40
+        d = Vector((math.sin(a), math.cos(a), -0.2)).normalized()
+        band_pts.append(Vector(HEAD_C) + d * (head_radius_dir(d) + 0.018))
+    band = tube_through("headband", M["phones"], band_pts, 0.017, closed=False, flat=3.4, up_hint=Vector((0, 0, 1)), segs=12)
+    parts.append(band)
     return parts
+
+def tube_through(name, material, pts, radius, closed=False, flat=1.0, up_hint=None, segs=10):
+    """Tubo por uma lista de pontos (three). flat > 1 achata a seção (vira fita)."""
+    bm = bmesh.new()
+    n = len(pts)
+    rings = []
+    for i, p in enumerate(pts):
+        a = pts[(i - 1) % n] if (closed or i > 0) else pts[i]
+        b = pts[(i + 1) % n] if (closed or i < n - 1) else pts[i]
+        T = (b - a).normalized()
+        up = up_hint or Vector((0, 1, 0))
+        if abs(T.dot(up)) > 0.9: up = Vector((1, 0, 0))
+        N = T.cross(up).normalized(); B = N.cross(T).normalized()
+        ring = []
+        for k in range(segs):
+            w = 2 * math.pi * k / segs
+            q = p + N * math.cos(w) * radius + B * math.sin(w) * radius * flat
+            ring.append(bm.verts.new(V(*q)))
+        rings.append(ring)
+    m = n if closed else n - 1
+    for i in range(m):
+        r0, r1 = rings[i], rings[(i + 1) % n]
+        for k in range(segs):
+            bm.faces.new((r0[k], r0[(k + 1) % segs], r1[(k + 1) % segs], r1[k]))
+    if not closed:
+        for r in (rings[0], rings[-1]):
+            bm.faces.new(r)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh_from_bm(name, bm, material)
 
 def build_fin(M):
+    """Aleta: folha grossa (topete) que nasce no alto, atrás e à direita, e arqueia para a frente/esquerda.
+    Degradê: ciano na base → violeta/rosa na ponta."""
+    top = HEAD_C[1] + HEAD_B
+    P0 = Vector((0.10, top - 0.07, -0.07))
+    P1 = Vector((0.16, top + 0.15, -0.03))
+    P2 = Vector((-0.05, top + 0.21, 0.05))
+    P3 = Vector((-0.32, top + 0.08, 0.10))
+    def bez(s):
+        a = (1 - s) ** 3; b = 3 * (1 - s) ** 2 * s; c = 3 * (1 - s) * s ** 2; d = s ** 3
+        return P0 * a + P1 * b + P2 * c + P3 * d
+    NS, NC = 48, 28
+    FIN_SCALE = 1.3
+    base_c, mid_c, tip_c = Vector(hexrgb("#3ee6f2")[:3]), Vector(hexrgb("#8b7bff")[:3]), Vector(hexrgb("#c75cf2")[:3])
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=1.0)
     col = bm.loops.layers.color.new("Col")
-    tip, mid, base = Vector(hexrgb("#c25cf0")[:3]), Vector(hexrgb("#8e7cff")[:3]), Vector(hexrgb("#45dcf2")[:3])
-    for v in bm.verts:
-        x, y, z = v.co.x, v.co.z, -v.co.y   # trabalha em eixos three (y para cima)
-        u = (x + 1) / 2
-        taper = 0.35 + 0.65 * max(0.0, math.sin(math.pi * min(1, u * 1.05))) ** 0.7
-        nx = x * 0.32
-        ny = y * 0.075 * taper + math.sin(u * math.pi) * 0.1 - (1 - u) * 0.05
-        nz = z * 0.16 * taper
-        v.co = V(nx, ny, nz)
+    rows = []
+    for i in range(NS + 1):
+        s_ = i / NS
+        p = bez(s_)
+        T = (bez(min(1, s_ + 0.01)) - bez(max(0, s_ - 0.01))).normalized()
+        side = T.cross(Vector((0, 1, 0)))
+        if side.length < 1e-4: side = Vector((1, 0, 0))
+        side.normalize()
+        up = side.cross(T).normalized()
+        # largura (folha) e espessura ao longo do comprimento: base fina, barriga larga, ponta arredondada
+        # base gorda (sai direto do casco), barriga larga, ponta arredondada
+        w = 0.155 * (0.62 + 0.38 * math.sin(math.pi * s_)) * max(0.0, 1 - s_ ** 3) ** 0.45 + 0.01
+        th = 0.075 * max(0.0, 1 - s_ ** 2.2) ** 0.5 + 0.012
+        row = []
+        for k in range(NC):
+            a = 2 * math.pi * k / NC
+            q = p + side * math.cos(a) * w + up * math.sin(a) * th
+            q = P0 + (q - P0) * FIN_SCALE
+            row.append(bm.verts.new(V(*q)))
+        rows.append(row)
+    for i in range(NS):
+        for k in range(NC):
+            f = bm.faces.new((rows[i][k], rows[i][(k + 1) % NC], rows[i + 1][(k + 1) % NC], rows[i + 1][k]))
+    for r in (rows[0], rows[-1]):
+        bm.faces.new(r)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # cor por posição ao longo da folha
+    vidx = {}
+    for i, row in enumerate(rows):
+        for v in row: vidx[v] = i / NS
     for face in bm.faces:
         for l in face.loops:
-            u = (l.vert.co.x / 0.32 + 1) / 2
-            c = tip.lerp(mid, u * 2) if u < 0.5 else mid.lerp(base, (u - 0.5) * 2)
+            s_ = vidx.get(l.vert, 0.5)
+            c = base_c.lerp(mid_c, s_ * 2) if s_ < 0.5 else mid_c.lerp(tip_c, (s_ - 0.5) * 2)
             l[col] = (*c, 1.0)
     fin = mesh_from_bm("fin", bm, M["fin"])
-    add_mod(fin, "SUBSURF", levels=1, render_levels=2)
-    place(fin, (0.08 - 0.17, 1.17 + 0.29 + 0.03, -0.02 + 0.02))
-    fin.rotation_euler = (0, -0.12, 0)
     return [fin]
 
+# ---------------- tronco (v2): moletom em forma de pera, frente achatada, capuz no pescoço ----------------
+BODY_Y0, BODY_Y1 = 0.40, 0.97   # barra → pescoço (three)
+def _lerp_tab(tab, v):
+    for (a, x0), (b, x1) in zip(tab, tab[1:]):
+        if a <= v <= b:
+            t = (v - a) / (b - a); t = t * t * (3 - 2 * t)
+            return x0 + (x1 - x0) * t
+    return tab[-1][1]
+HALF_W = [(0.0, 0.31), (0.12, 0.325), (0.4, 0.315), (0.66, 0.29), (0.8, 0.26), (0.9, 0.21), (0.96, 0.15), (1.0, 0.1)]
+HALF_D = [(0.0, 0.2), (0.15, 0.215), (0.45, 0.21), (0.7, 0.198), (0.85, 0.18), (0.95, 0.13), (1.0, 0.095)]
+BODY_N = 2.5   # seção em superelipse (retângulo arredondado)
+
+def body_point(u, v, out=0.0):
+    """u: 0..1 em volta (0.25 = frente), v: 0..1 de baixo para cima."""
+    a = u * 2 * math.pi
+    w = _lerp_tab(HALF_W, v) + out; d = _lerp_tab(HALF_D, v) + out
+    c, s_ = math.cos(a), math.sin(a)
+    x = w * _sgnpow(c, 2 / BODY_N); z = d * _sgnpow(s_, 2 / BODY_N)
+    # dobras suaves do tecido perto da barra e na cintura
+    fold = 0.004 * math.sin(a * 9 + v * 3) * max(0, 0.35 - v) / 0.35
+    y = BODY_Y0 + v * (BODY_Y1 - BODY_Y0)
+    return Vector((x * (1 + fold), y, z * (1 + fold)))
+
+def front_z(v, x=0.0):
+    w = _lerp_tab(HALF_W, v); d = _lerp_tab(HALF_D, v)
+    k = min(0.999, abs(x) / w)
+    return d * (1 - k ** BODY_N) ** (1 / BODY_N)
+
 def build_body(M):
-    prof = [(0.0, 0.0), (0.25, 0.0), (0.31, 0.03), (0.32, 0.1), (0.315, 0.25), (0.3, 0.38), (0.26, 0.47), (0.17, 0.53), (0.09, 0.555), (0.0, 0.56)]
-    hoodie = lathe("hoodie", M["hoodie"], prof, 48, zscale=0.78)
-    add_mod(hoodie, "SUBSURF", levels=1, render_levels=2)
-    place(hoodie, (0, 0.30, 0))
-    hem = torus("hoodie_hem", M["hoodieDark"], 0.29, 0.03)
-    hem.scale = (1, 0.78, 1)
-    place(hem, (0, 0.33, 0))
-    pocket = rounded_box("hoodie_pocket", M["hoodieDark"], (0.3, 0.04, 0.14), 0.02)
-    place(pocket, (0, 0.46, 0.235), (0.12, 0, 0))
+    hoodie = grid_mesh("hoodie", M["hoodie"], lambda u, v: body_point(u, v), 80, 44, closed_u=True)
+    # barra canelada (um pouco mais estreita, com nervuras)
+    def hem_pt(u, v):
+        p = body_point(u, 0.0, out=0.004)
+        a = u * 2 * math.pi
+        rib = 0.004 * (0.5 + 0.5 * math.cos(a * 60))
+        k = 1 - 0.06 * math.sin(math.pi * v)
+        return Vector((p.x * k * (1 + rib), BODY_Y0 - 0.012 + v * 0.055, p.z * k * (1 + rib)))
+    hem = grid_mesh("hoodie_hem", M["hoodieDark"], hem_pt, 120, 4, closed_u=True)
+    # bolso canguru: retalho rente à frente, trapézio com aberturas inclinadas
+    def pocket_pt(u, v):
+        top_w, bot_w = 0.15, 0.2
+        hw = bot_w + (top_w - bot_w) * v
+        x = (u * 2 - 1) * hw
+        vv = 0.1 + v * 0.27
+        z = front_z(vv, x) + 0.012 - 0.006 * (abs(u * 2 - 1) ** 6)
+        return Vector((x, BODY_Y0 + vv * (BODY_Y1 - BODY_Y0), z))
+    pocket = grid_mesh("hoodie_pocket", M["hoodie"], pocket_pt, 24, 8)
+    seam_pts = [pocket_pt(u, 0) for u in (0, 0.25, 0.5, 0.75, 1)] + [pocket_pt(1, v) for v in (0.33, 0.66, 1)] + \
+               [pocket_pt(u, 1) for u in (0.75, 0.5, 0.25, 0)] + [pocket_pt(0, v) for v in (0.66, 0.33)]
+    seam = tube_through("pocket_seam", M["hoodieDark"], seam_pts, 0.006, closed=True, segs=6)
+    # capuz: gola grossa em volta do pescoço, mais alta e volumosa atrás
+    def hood_pt(u, v):
+        a = u * 2 * math.pi
+        back = max(0.0, -math.sin(a))          # 1 nas costas
+        rx, rz = 0.155 + 0.02 * back, 0.135 + 0.03 * back
+        tube = 0.045 + 0.04 * back
+        cx, cz = math.cos(a) * rx, math.sin(a) * rz - 0.02 * back
+        b = v * 2 * math.pi
+        rr = tube * math.cos(b); hh = tube * math.sin(b) * (1.0 + 0.6 * back)
+        return Vector((cx + math.cos(a) * rr, BODY_Y1 - 0.02 + 0.03 * back + hh, cz + math.sin(a) * rr))
+    hood = grid_mesh("hood", M["hoodie"], hood_pt, 64, 16, closed_u=True)
+    # logo no peito, rente ao tecido
+    logo_v = 0.6
     logo = plane("chest_logo", M["logo"], 0.15, 0.15)
-    place(logo, (0, 0.6, 0.262), (math.pi / 2 - 0.12, 0, 0))
-    hood = torus("hood", M["hoodie"], 0.15, 0.06, arc=math.pi * 1.3, segs=24, rsegs=10)
-    place(hood, (0, 0.85, -0.04), (0.2, 0, math.pi * 1.15 - math.pi / 2))
-    parts = [hoodie, hem, pocket, logo, hood]
+    place(logo, (0, BODY_Y0 + logo_v * (BODY_Y1 - BODY_Y0), front_z(logo_v) + 0.004), (math.pi / 2 - 0.12, 0, 0))
+    parts = [hoodie, hem, pocket, seam, hood, logo]
+    # cordões do capuz
     for sx in (-1, 1):
-        s = cylinder(f"string.{'L' if sx > 0 else 'R'}", M["string"], 0.008, 0.008, 0.11, 8)
-        place(s, (sx * 0.07, 0.77, 0.215), (0.4, 0, 0))
-        t = cylinder(f"string_tip.{'L' if sx > 0 else 'R'}", M["tip"], 0.012, 0.012, 0.03, 10)
-        place(t, (sx * 0.07, 0.715, 0.24))
-        parts += [s, t]
-    # mochila
-    pack = rounded_box("backpack", M["hoodieDark"], (0.44, 0.17, 0.4), 0.07, 5)
-    place(pack, (0, 0.6, -0.27))
+        side = 'L' if sx > 0 else 'R'
+        top = Vector((sx * 0.055, BODY_Y1 - 0.04, front_z(0.9, 0.055) + 0.025))
+        bot = Vector((sx * 0.06, BODY_Y1 - 0.17, front_z(0.72, 0.06) + 0.012))
+        st = tube_through(f"string.{side}", M["string"], [top.lerp(bot, k / 6) for k in range(7)], 0.0075, segs=8)
+        tip = cylinder(f"string_tip.{side}", M["tip"], 0.011, 0.011, 0.03, 10)
+        place(tip, (bot.x, bot.y - 0.015, bot.z))
+        parts += [st, tip]
+    # mochila: colada às costas
+    back_z = -front_z(0.55) - 0.1
+    pack = rounded_box("backpack", M["hoodieDark"], (0.44, 0.2, 0.42), 0.085, 5)
+    ppocket = rounded_box("backpack_pocket", M["hoodie"], (0.3, 0.06, 0.18), 0.04, 4)
+    place(ppocket, (0, BODY_Y0 + 0.42 * (BODY_Y1 - BODY_Y0), -front_z(0.55) - 0.19))
+    parts.append(ppocket)
+    place(pack, (0, BODY_Y0 + 0.55 * (BODY_Y1 - BODY_Y0), back_z))
     strip = rounded_box("backpack_strip", M["glow"], (0.025, 0.03, 0.2), 0.01, 2)
-    place(strip, (-0.23, 0.58, -0.24))
+    place(strip, (-0.215, BODY_Y0 + 0.5 * (BODY_Y1 - BODY_Y0), back_z + 0.02))
     plogo = plane("backpack_logo", M["logo"], 0.1, 0.1)
-    place(plogo, (0, 0.63, -0.358), (math.pi / 2, 0, math.pi))
+    place(plogo, (0, BODY_Y0 + 0.6 * (BODY_Y1 - BODY_Y0), back_z - 0.082), (math.pi / 2, 0, math.pi))
     parts += [pack, strip, plogo]
+    # alças: passam pelo ombro e descem pela frente
     for sx in (-1, 1):
-        st = rounded_box(f"strap.{'L' if sx > 0 else 'R'}", M["phones"], (0.05, 0.03, 0.36), 0.012, 2)
-        place(st, (sx * 0.19, 0.63, 0.17), (0.25, 0, 0))
-        parts.append(st)
+        side = 'L' if sx > 0 else 'R'
+        pts = []
+        for k in range(13):
+            t = k / 12
+            a = math.pi * 1.5 - t * math.pi          # das costas, por cima do ombro, até a frente
+            v = 0.82 - 0.36 * max(0, t - 0.5) * 2 if t > 0.5 else 0.82 + 0.1 * math.sin(math.pi * t)
+            w = _lerp_tab(HALF_W, min(1, v))
+            x = sx * min(w - 0.03, 0.17)
+            zf = front_z(min(1, v), x) + 0.014
+            z = zf * math.sin(a) if t > 0.5 else -(front_z(min(1, v), x) + 0.014) * abs(math.sin(a))
+            pts.append(Vector((x, BODY_Y0 + min(1.02, v) * (BODY_Y1 - BODY_Y0), z)))
+        parts.append(tube_through(f"strap.{side}", M["phones"], pts, 0.008, flat=3.0, up_hint=Vector((1, 0, 0)), segs=8))
     return parts
+
+# ---------------- braços (v3): ombro → cotovelo → punho, manga fofa, mão em luva ----------------
+SHOULDER_Y = 0.86
+UPPER_LEN, FORE_LEN = 0.17, 0.17
+ARM_OUT = 0.26            # abertura do braço em repouso (rad)
+ELBOW_REST = 0.14         # leve flexão do cotovelo em repouso (rad, para a frente)
+
+def arm_geometry(sx):
+    sh = Vector((sx * 0.27, SHOULDER_Y, 0.0))
+    down = Vector((sx * math.sin(ARM_OUT), -math.cos(ARM_OUT), 0.0))
+    elbow = sh + down * UPPER_LEN
+    fore = Vector((down.x, down.y * math.cos(ELBOW_REST), math.sin(ELBOW_REST) * 1.0)).normalized()
+    wrist = elbow + fore * FORE_LEN
+    return sh, elbow, wrist, fore
 
 def build_arm(M, side):
     sx = 1 if side == "L" else -1
-    sleeve = uv_sphere(f"sleeve.{side}", M["hoodie"], 32, 16, lambda c: Vector((c.x * 0.075, c.y * 0.075, c.z * 0.175)))
-    cuff = cylinder(f"cuff.{side}", M["hoodieDark"], 0.07, 0.07, 0.05, 24)
-    hand = uv_sphere(f"hand.{side}", M["skin"], 32, 16, lambda c: Vector((c.x * 0.075, c.y * 0.064, c.z * 0.083)))
-    thumb = uv_sphere(f"thumb.{side}", M["skin"], 16, 8, lambda c: c * 0.03)
-    # braço levemente aberto (rotação 0.32 rad), como no Fiki web
-    sh = V(sx * 0.27, 0.76, 0.0)
-    ang = sx * 0.32
-    def along(d, off=(0, 0, 0)):
-        # ponto a d metros "abaixo" do ombro, inclinado para fora
-        return sh + Vector((math.sin(ang) * d + off[0], off[1], -math.cos(ang) * d + off[2]))
-    sleeve.location = along(0.14); sleeve.rotation_euler = (0, -ang, 0)
-    cuff.location = along(0.27); cuff.rotation_euler = (0, -ang, 0)
-    hand.location = along(0.33)
-    thumb.location = along(0.31, (-sx * 0.05, -0.04, 0))
-    return [sleeve, cuff, hand, thumb]
+    sh, elbow, wrist, fore = arm_geometry(sx)
+    # manga de cima: fofa, mais larga no ombro
+    def up_pt(u, v):
+        a = u * 2 * math.pi
+        p = sh.lerp(elbow, v)
+        r = 0.082 - 0.008 * v + 0.006 * math.sin(math.pi * v)
+        n1 = Vector((0, 0, 1)); d = (elbow - sh).normalized(); n2 = d.cross(n1).normalized()
+        return p + n2 * math.cos(a) * r + n1 * math.sin(a) * r * 0.95
+    upper = grid_mesh(f"sleeve_upper.{side}", M["hoodie"], up_pt, 24, 8, closed_u=True)
+    # dobra do cotovelo (esfera de tecido)
+    knot = uv_sphere(f"sleeve_elbow.{side}", M["hoodie"], 24, 12, lambda c: c * 0.074)
+    knot.location = V(*elbow)
+    def fo_pt(u, v):
+        a = u * 2 * math.pi
+        p = elbow.lerp(wrist, v)
+        r = 0.074 - 0.008 * v + 0.004 * math.sin(math.pi * v * 2)
+        d = (wrist - elbow).normalized(); n1 = Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))
+        n2 = d.cross(n1).normalized(); n1 = n2.cross(d).normalized()
+        return p + n2 * math.cos(a) * r + n1 * math.sin(a) * r
+    forearm = grid_mesh(f"sleeve_fore.{side}", M["hoodie"], fo_pt, 24, 8, closed_u=True)
+    for o in (upper, forearm): add_mod(o, "SUBSURF", levels=1, render_levels=1)
+    # punho canelado
+    d = (wrist - elbow).normalized()
+    def cuff_pt(u, v):
+        a = u * 2 * math.pi
+        n1 = Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))
+        n2 = d.cross(n1).normalized(); n1 = n2.cross(d).normalized()
+        rib = 0.003 * (0.5 + 0.5 * math.cos(a * 18))
+        r = 0.068 + rib - 0.004 * v
+        return wrist - d * 0.02 + d * v * 0.045 + n2 * math.cos(a) * r + n1 * math.sin(a) * r
+    cuff = grid_mesh(f"cuff.{side}", M["hoodieDark"], cuff_pt, 48, 3, closed_u=True)
+    # mão em luva: palma, polegar e três dedinhos
+    hc = wrist + d * 0.085
+    palm = uv_sphere(f"hand.{side}", M["skin"], 32, 16, lambda c: Vector((c.x * 0.072, c.y * 0.06, c.z * 0.08)))
+    palm.location = V(*hc)
+    thumb = uv_sphere(f"thumb.{side}", M["skin"], 16, 8, lambda c: Vector((c.x * 0.026, c.y * 0.026, c.z * 0.04)))
+    thumb.location = V(*(hc + Vector((-sx * 0.055, 0.02, 0.035))))
+    thumb.rotation_euler = (0.3, sx * 0.5, 0)
+    fingers = []
+    for k, off in enumerate((-0.035, 0.0, 0.035)):
+        f = uv_sphere(f"finger{k}.{side}", M["skin"], 12, 8, lambda c: Vector((c.x * 0.022, c.y * 0.022, c.z * 0.034)))
+        f.location = V(*(hc + d * 0.06 + Vector((off * 0.6, 0, off))))
+        fingers.append(f)
+    return {"upper": [upper, knot], "fore": [forearm, cuff, palm, thumb] + fingers}
 
+# ---------------- pernas e tênis (v3) ----------------
+HIP_Y = 0.43
 def build_leg(M, side):
     sx = 1 if side == "L" else -1
-    leg = cylinder(f"leg.{side}", M["skin"], 0.072, 0.068, 0.2, 24)
-    place(leg, (sx * 0.12, 0.23, 0))
-    sole = rounded_box(f"sole.{side}", M["sole"], (0.19, 0.3, 0.07), 0.03, 3)
-    place(sole, (sx * 0.12, 0.035, 0.03))
-    upper = rounded_box(f"shoe_upper.{side}", M["upper"], (0.17, 0.25, 0.1), 0.045, 3)
-    place(upper, (sx * 0.12, 0.11, 0.02))
-    band = rounded_box(f"shoe_band.{side}", M["sole"], (0.175, 0.12, 0.03), 0.012, 2)
-    place(band, (sx * 0.12, 0.125, 0.08))
-    strip = rounded_box(f"shoe_glow.{side}", M["glow"], (0.02, 0.11, 0.025), 0.008, 2)
-    place(strip, (sx * 0.208, 0.075, 0.06))
-    return [leg, sole, upper, band, strip]
+    x = sx * 0.15
+    def leg_pt(u, v):
+        a = u * 2 * math.pi
+        y = HIP_Y + 0.02 - v * 0.3
+        r = 0.086 - 0.01 * v
+        return Vector((x + math.cos(a) * r, y, math.sin(a) * r * 0.95))
+    leg = grid_mesh(f"leg.{side}", M["skin"], leg_pt, 24, 6, closed_u=True)
+    add_mod(leg, "SUBSURF", levels=1, render_levels=1)
+    zf = 0.035   # tênis avançado para a frente
+    sole = rounded_box(f"sole.{side}", M["sole"], (0.205, 0.33, 0.065), 0.032, 4)
+    place(sole, (x, 0.034, zf))
+    glow = rounded_box(f"shoe_glow.{side}", M["glow"], (0.012, 0.15, 0.018), 0.006, 2)
+    place(glow, (x + sx * 0.1, 0.04, zf - 0.03))
+    upper = rounded_box(f"shoe_upper.{side}", M["upper"], (0.185, 0.28, 0.12), 0.05, 4)
+    place(upper, (x, 0.115, zf - 0.005))
+    toe = rounded_box(f"shoe_toe.{side}", M["sole"], (0.178, 0.11, 0.085), 0.04, 4)
+    place(toe, (x, 0.1, zf + 0.105))
+    strap = rounded_box(f"shoe_strap.{side}", M["sole"], (0.19, 0.075, 0.03), 0.013, 3)
+    place(strap, (x, 0.165, zf + 0.035), (0.35, 0, 0))
+    collar = cylinder(f"shoe_collar.{side}", M["upper"], 0.095, 0.1, 0.07, 28)
+    add_mod(collar, "BEVEL", width=0.02, segments=3, limit_method='ANGLE')
+    place(collar, (x, 0.2, zf - 0.06))
+    rim = torus(f"shoe_rim.{side}", M["sole"], 0.092, 0.014, segs=32, rsegs=8)
+    place(rim, (x, 0.235, zf - 0.06))
+    return [leg, sole, glow, upper, toe, strap, collar, rim]
 
 # ---------------- esqueleto ----------------
 BONES = [
     # nome, cabeça (three), cauda (three), pai
     ("root", (0, 0, 0), (0, 0.15, 0), None),
-    ("hips", (0, 0.33, 0), (0, 0.42, 0), "root"),
-    ("chest", (0, 0.33, 0), (0, 0.85, 0), "hips"),
-    ("neck", (0, 0.85, 0), (0, 0.9, 0), "chest"),
-    ("head", (0, 0.9, 0), (0, 1.45, 0), "neck"),
-    ("fin", (0.08, 1.46, -0.02), (-0.2, 1.52, 0.0), "head"),
-    ("upperArm.L", (0.27, 0.76, 0), (0.37, 0.45, 0), "chest"),
-    ("upperArm.R", (-0.27, 0.76, 0), (-0.37, 0.45, 0), "chest"),
-    ("thigh.L", (0.12, 0.33, 0), (0.12, 0.0, 0), "hips"),
-    ("thigh.R", (-0.12, 0.33, 0), (-0.12, 0.0, 0), "hips"),
+    ("hips", (0, 0.43, 0), (0, 0.52, 0), "root"),
+    ("chest", (0, 0.43, 0), (0, 1.05, 0), "hips"),
+    ("neck", (0, 1.05, 0), (0, 1.1, 0), "chest"),
+    ("head", (0, 1.1, 0), (0, 1.7, 0), "neck"),
+    ("fin", (0.07, 1.705, -0.09), (-0.1, 1.9, 0.06), "head"),
+    ("upperArm.L", (0.27, 0.86, 0), (0.314, 0.696, 0), "chest"),
+    ("forearm.L", (0.314, 0.696, 0), (0.358, 0.534, 0.024), "upperArm.L"),
+    ("upperArm.R", (-0.27, 0.86, 0), (-0.314, 0.696, 0), "chest"),
+    ("forearm.R", (-0.314, 0.696, 0), (-0.358, 0.534, 0.024), "upperArm.R"),
+    ("thigh.L", (0.15, 0.43, 0), (0.15, 0.0, 0), "hips"),
+    ("thigh.R", (-0.15, 0.43, 0), (-0.15, 0.0, 0), "hips"),
 ]
 
 def build_armature():
@@ -376,8 +656,9 @@ def build():
     for o in head: parent_to_bone(o, rig, "head")
     for o in fin: parent_to_bone(o, rig, "fin")
     for o in body: parent_to_bone(o, rig, "chest")
-    for o in armL: parent_to_bone(o, rig, "upperArm.L")
-    for o in armR: parent_to_bone(o, rig, "upperArm.R")
+    for side, arm in (("L", armL), ("R", armR)):
+        for o in arm["upper"]: parent_to_bone(o, rig, f"upperArm.{side}")
+        for o in arm["fore"]: parent_to_bone(o, rig, f"forearm.{side}")
     for o in legL: parent_to_bone(o, rig, "thigh.L")
     for o in legR: parent_to_bone(o, rig, "thigh.R")
     return rig
