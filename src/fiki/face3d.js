@@ -5,9 +5,9 @@ import { EXPRESSIONS } from './expressions.js';
 
 const W = 512, H = 320;
 // centro do visor no canvas (hemisfério: u = esquerda→direita, v = cima→baixo)
-const CX = W / 2, CY = H * 0.47;
-const EYE_DX = 86, EYE_Y = -8, MOUTH_Y = 44, CHEEK_DX = 138, CHEEK_Y = 40;
-const S = 0.82; // escala das formas (mesmas coordenadas do 2D)
+const CX = W / 2, CY = H * 0.5;   // v5: a textura cobre só a janela do visor (feijão)
+const EYE_DX = 118, EYE_Y = -20, MOUTH_Y = 30, CHEEK_DX = 170, CHEEK_Y = 46;
+const S = 0.98; // escala das formas (mesmas coordenadas do 2D)
 
 const EYE_PATHS = {
   happy: [['fill', 'M-58 20 Q0 -54 58 20 Q0 -16 -58 20Z']],

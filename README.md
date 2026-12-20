@@ -11,7 +11,16 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
-## v4 — identidade Femik (atual)
+## v5 — Fiki do Blender (atual)
+
+- Modelo novo do Blender (`assets/models/fiki.glb`, 1,2 MB, ~57 mil triângulos), gerado por `tools/blender/fiki_build.py`.
+- Visor em feijão (topo convexo, base com leve curva para dentro), menor e com casco claro em volta; aparece de perfil.
+- Cabelo em meia-lua: raiz fina à direita, engrossa ~2,5x, ponta arredondada caindo à esquerda; degradê azul-claro → lavanda → violeta-rosado.
+- Fones em casca convexa que acompanha a cabeça, prato preto maior e logo maior.
+- Esqueleto do jogo com as proporções do Blender: pescoço mais alto, cotovelos (antebraços) e relógio no antebraço.
+- Rosto animado desenhado direto na malha do visor.
+
+## v4 — identidade Femik
 - **Loading igual ao do site femik.ca:** logo F em 3D girando, com a barra em degradê (portado de `femik-site/js/logo3d.js`) → **página inicial "The Fiki"** → **Jogar** → jogo. O 3D carrega por trás enquanto a criança vê a página inicial.
 - **Interface no estilo do site:** vidro escuro, botões em pílula com degradê violeta→ciano, Sora + Manrope (incluídas no repositório, sem Google Fonts), logos oficiais da Femik.
 - **Ações:** dock compacta (uma linha no desktop); bandeja de comida em modal compacto e centralizado.

@@ -403,7 +403,8 @@ def build_fin(M):
         return P0 * a + P1 * b + P2 * c + P3 * d
     NS, NC = 56, 28
     STOPS = [(0.0, "#74e2f6"), (0.3, "#a9b6f3"), (0.62, "#a08ae8"), (1.0, "#d978d8")]   # medido no frame: azul-claro → lavanda → violeta-rosado
-    STOPS = [(t, Vector(hexrgb(h)[:3])) for t, h in STOPS]
+    # a camada de cor por vértice do bmesh guarda sRGB: NÃO converter para linear (senão escurece duas vezes)
+    STOPS = [(t, Vector([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])) for t, h in STOPS]
     TH_ROOT, TH_MAX, S_MAX, S_CAP = 0.034, 0.086, 0.55, 0.9
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Col")

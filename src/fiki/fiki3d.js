@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createIsland, groundHeight, ISLAND_RADIUS } from '../world/island.js';
 import { createProps } from '../world/props.js';
 import { FOODS } from '../world/pixel.js';
-import { buildFiki, applyGLB } from './fikiRig.js';
+import { buildFiki, applyGLB, HIPS_Y } from './fikiRig.js';
 import { GLTFLoader } from '../../vendor/three/addons/GLTFLoader.js';
 import { createFace } from './face3d.js';
 import { EXPRESSIONS } from './expressions.js';
@@ -96,14 +96,14 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   }));
   beam.renderOrder = 4;
   function attachLamp() {
-    lamp.position.set(0, 0.02, 0.36); lampTarget.position.set(0, -0.7, 3.2);
+    lamp.position.set(0, 0.32, 0.42); lampTarget.position.set(0, -0.4, 3.2);
     J.head.add(lamp, lampTarget, beam); lamp.target = lampTarget;
-    glow.position.set(0, 0, 0.5); J.head.add(glow);
-    beam.position.set(0, 0.02, 0.38);
+    glow.position.set(0, 0.3, 0.52); J.head.add(glow);
+    beam.position.set(0, 0.32, 0.44);
   }
   attachLamp();
   // Modelo do Blender: carrega por trás e substitui as primitivas quando chegar.
-  new GLTFLoader().loadAsync('assets/models/fiki-blockout.glb').then((gltf) => {
+  new GLTFLoader().loadAsync('assets/models/fiki.glb').then((gltf) => {
     const a = buildFiki({ faceTexture: face.texture });
     const b = buildFiki({ faceTexture: face.texture });
     applyGLB(a, gltf.scene);
@@ -328,7 +328,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     const clipP = runClip('absorb');
     // a comida se desfaz em dados que entram pelo visor
     const start = item.mesh.position.clone();
-    const visor = new THREE.Vector3(); J.head.localToWorld(visor.set(0, 0, 0.4));
+    const visor = new THREE.Vector3(); J.head.localToWorld(visor.set(0, 0.3, 0.42));
     held = null;
     const t0 = performance.now();
     await new Promise((resolve) => {
@@ -495,7 +495,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
 
     // quadril / respiração / sentar
     const breath = Math.sin(t * 2.4) * 0.012 * (sleeping ? 1.6 : 1);
-    J.hips.position.y = 0.33 + Math.abs(c) * 0.03 * w - sit * 0.2;
+    J.hips.position.y = HIPS_Y + Math.abs(c) * 0.03 * w - sit * 0.28;
     J.hips.rotation.z = s * 0.04 * w + P.sway;
     J.chest.rotation.y = s * 0.08 * w;
     J.chest.rotation.x = sit * 0.08 + (sleeping ? 0.12 : 0);
@@ -520,6 +520,12 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     if (P.armRDown) { J.armR.rotation.x -= 0.6 * P.armRDown; }
     if (P.bend) { J.chest.rotation.x += 0.45 * P.bend; J.hips.position.y -= 0.06 * P.bend; J.head.rotation.x += 0.25 * P.bend; }
     if (P.kick) { J.legR.rotation.x -= P.kick; }
+
+    // cotovelos (v5): leve dobra natural, mais nos gestos de mão
+    const bendR = 0.18 + 0.25 * w + 1.1 * P.handToMouth + 0.7 * P.handBelly + (held ? 0.9 : 0) + 0.6 * P.armRUp * 0.3 + 0.3 * P.armRDown;
+    const bendL = 0.18 + 0.25 * w + 1.25 * P.watchUp + 0.6 * P.armLUp * 0.3;
+    J.forearmR.rotation.set(-bendR, 0, P.waveWiggle ? Math.sin(t * 14) * 0.35 * P.waveWiggle : 0);
+    J.forearmL.rotation.set(-bendL, 0, 0);
 
     // cabeça: olhar com atraso (gaze first)
     headYaw += (headYawT - headYaw) * Math.min(1, dt * 6);
@@ -637,8 +643,8 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
   // ---------- contrato ----------
   const v = new THREE.Vector3();
   const POINTS = {
-    face: ['head', 0, 0, 0.38], mouth: ['head', 0, -0.08, 0.38], head: ['head', 0, 0.36, 0.1],
-    top: ['head', 0, 0.55, 0], belly: ['chest', 0, 0.15, 0.28],
+    face: ['head', 0, 0.3, 0.42], mouth: ['head', 0, 0.22, 0.42], head: ['head', 0, 0.66, 0.1],
+    top: ['head', 0, 0.86, 0], belly: ['chest', 0, 0.15, 0.28],
   };
   function point(name) {
     const [jn, x, y, z] = POINTS[name] || POINTS.face;

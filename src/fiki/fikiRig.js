@@ -86,6 +86,9 @@ function capsule(r, len, mat) {
   return m;
 }
 
+export const HIPS_Y = 0.43;      // quadril (Blender)
+export const HEAD_OFF = 0.30;   // centro visual da cabeça acima do pivô
+
 export function buildFiki({ faceTexture }) {
   const M = {
     shell: new THREE.MeshPhysicalMaterial({ color: PALETTE.shell, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
@@ -106,7 +109,7 @@ export function buildFiki({ faceTexture }) {
 
   const J = {}; // juntas
   const root = new THREE.Group(); root.name = 'fiki_root';
-  const body = new THREE.Group(); body.name = 'hips'; body.position.y = 0.33;
+  const body = new THREE.Group(); body.name = 'hips'; body.position.y = HIPS_Y;
   root.add(body);
   J.root = root; J.hips = body;
 
@@ -157,10 +160,13 @@ export function buildFiki({ faceTexture }) {
   }
 
   // --- cabeça ---
-  const neck = new THREE.Group(); neck.name = 'neck'; neck.position.y = 0.52;
+  // v5: pivô da cabeça no pescoço (como no Blender); o centro visual da cabeça fica HEAD_OFF acima
+  const neck = new THREE.Group(); neck.name = 'neck'; neck.position.y = 0.62;
   chest.add(neck); J.neck = neck;
-  const head = new THREE.Group(); head.name = 'head'; head.position.y = 0.3;
-  neck.add(head); J.head = head;
+  const headPivot = new THREE.Group(); headPivot.name = 'head'; headPivot.position.y = 0.05;
+  neck.add(headPivot); J.head = headPivot;
+  const head = new THREE.Group(); head.position.y = HEAD_OFF;   // primitivas (até o GLB chegar)
+  headPivot.add(head);
   head.add(new THREE.Mesh(shellGeometry(), M.shell));
   // visor: hemisfério frontal achatado, projetado para fora do casco
   const front = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI, 0, Math.PI);
@@ -188,41 +194,50 @@ export function buildFiki({ faceTexture }) {
   }
   // aleta com pivô na haste (balança com o movimento da cabeça)
   const finPivot = new THREE.Group(); finPivot.name = 'fin';
-  finPivot.position.set(0.08, 0.29, -0.02);
+  finPivot.position.set(0.07, 0.605, -0.09);
   const fin = new THREE.Mesh(finGeometry(), M.fin);
   fin.position.set(-0.17, 0.03, 0.02); fin.rotation.z = 0.12;
+  fin.position.y -= 0.315;
   finPivot.add(fin);
-  head.add(finPivot);
+  headPivot.add(finPivot);
   J.fin = finPivot;
 
   // --- braços ---
   for (const [side, sx] of [['L', 1], ['R', -1]]) {
     const sh = new THREE.Group(); sh.name = `upperArm.${side}`;
+    // v5: ombro e cotovelo nas posições do esqueleto do Blender (a malha já vem com o braço aberto)
     sh.position.set(sx * 0.27, 0.43, 0.0);
-    sh.rotation.z = sx * 0.32;
     chest.add(sh);
-    const sleeve = capsule(0.075, 0.2, M.hoodie);
-    sleeve.position.y = -0.14;
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 16), M.hoodieDark);
-    cuff.position.y = -0.27;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), M.skin);
-    hand.scale.set(1, 1.1, 0.85); hand.position.y = -0.33;
-    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), M.skin);
-    thumb.position.set(-sx * 0.05, -0.31, 0.04);
-    sh.add(sleeve, cuff, hand, thumb);
+    const sleeve = capsule(0.075, 0.1, M.hoodie);
+    sleeve.position.set(sx * 0.022, -0.08, 0);
+    sh.add(sleeve);
+    const fa = new THREE.Group(); fa.name = `forearm.${side}`;
+    fa.position.set(sx * 0.044, -0.164, 0);
+    sh.add(fa);
+    const sleeve2 = capsule(0.068, 0.1, M.hoodie);
+    sleeve2.position.set(sx * 0.022, -0.08, 0.012);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.045, 16), M.hoodieDark);
+    cuff.position.set(sx * 0.038, -0.14, 0.02);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), M.skin);
+    hand.scale.set(1, 1.1, 0.85); hand.position.set(sx * 0.048, -0.2, 0.026);
+    fa.add(sleeve2, cuff, hand);
     J[`arm${side}`] = sh;
+    J[`forearm${side}`] = fa;
     J[`hand${side}`] = hand;
     const socket = new THREE.Object3D(); socket.name = `socket${side}`;
-    socket.position.set(0, -0.36, 0.05);
-    sh.add(socket);
+    socket.position.set(sx * 0.055, -0.235, 0.06);
+    fa.add(socket);
     J[`socket${side}`] = socket;
     if (side === 'L') {
-      // relógio de pulso: onde o Fiki "pede" a comida
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.014, 8, 24), M.phones);
-      band.name = 'keep_watch_band'; band.rotation.x = Math.PI / 2; band.position.y = -0.235;
-      const wface = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.012, 0.045, 2, 0.006), new THREE.MeshBasicMaterial({ color: '#35e6f5', toneMapped: false }));
-      wface.name = 'keep_watch_face'; wface.position.set(0, -0.235, 0.082);
-      sh.add(band, wface);
+      // relógio de pulso no antebraço: onde o Fiki "pede" a comida
+      const tilt = Math.atan2(0.044, 0.162);
+      const wrist = new THREE.Group(); wrist.position.set(0.03, -0.11, 0.016); wrist.rotation.z = tilt;
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.071, 0.012, 8, 28), M.phones);
+      band.name = 'keep_watch_band'; band.rotation.x = Math.PI / 2;
+      const wface = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.012, 0.042, 2, 0.006), new THREE.MeshBasicMaterial({ color: '#35e6f5', toneMapped: false }));
+      wface.name = 'keep_watch_face'; wface.position.set(0, 0, 0.078); wface.rotation.x = Math.PI / 2;
+      wrist.add(band, wface);
+      fa.add(wrist);
       J.watch = wface;
     }
   }
@@ -230,7 +245,7 @@ export function buildFiki({ faceTexture }) {
   // --- pernas e tênis ---
   for (const [side, sx] of [['L', 1], ['R', -1]]) {
     const th = new THREE.Group(); th.name = `thigh.${side}`;
-    th.position.set(sx * 0.12, 0.0, 0.0);
+    th.position.set(sx * 0.15, 0.0, 0.0);
     body.add(th);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.068, 0.2, 16), M.skin);
     leg.position.y = -0.1;
@@ -260,7 +275,7 @@ export function buildFiki({ faceTexture }) {
 
   // colisor invisível para o toque (carinho)
   const hit = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.9, 4, 8), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.y = 0.85; hit.name = 'fiki_hit';
+  hit.position.y = 0.95; hit.name = 'fiki_hit';
   root.add(hit);
   J.hit = hit;
 
@@ -276,6 +291,7 @@ export function buildFiki({ faceTexture }) {
 const BONE_TO_JOINT = {
   root: 'root', hips: 'hips', chest: 'chest', neck: 'neck', head: 'head', fin: 'fin',
   'upperArm.L': 'armL', upperArmL: 'armL', 'upperArm.R': 'armR', upperArmR: 'armR',
+  'forearm.L': 'forearmL', forearmL: 'forearmL', 'forearm.R': 'forearmR', forearmR: 'forearmR',
   'thigh.L': 'legL', thighL: 'legL', 'thigh.R': 'legR', thighR: 'legR',
 };
 export function applyGLB(rig, gltfScene) {
@@ -289,6 +305,7 @@ export function applyGLB(rig, gltfScene) {
   const meshes = [];
   gltfScene.traverse((o) => { if (o.isMesh) meshes.push(o); });
   const inv = new THREE.Matrix4();
+  let visorClone = null;
   for (const m of meshes) {
     let p = m.parent, joint = null;
     while (p && !joint) { joint = BONE_TO_JOINT[p.name] ? J[BONE_TO_JOINT[p.name]] : null; p = p.parent; }
@@ -301,10 +318,29 @@ export function applyGLB(rig, gltfScene) {
     local.decompose(clone.position, clone.quaternion, clone.scale);
     if (m.name === 'visor' || m.name.startsWith('visor')) clone.renderOrder = 1;
     if (m.name === 'fin' && clone.material) { // aleta mais luminosa, como nas referências
-      clone.material = clone.material.clone();
-      clone.material.emissive = new THREE.Color('#8a5cff'); clone.material.emissiveIntensity = 0.35;
+      // degradê pastel com brilho próprio (a cor de cada vértice também emite), para não escurecer com a luz da cena
+      clone.material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+      clone.material.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 0.1;');
+      };
     }
     joint.add(clone);
+    if (m.name === 'visor') visorClone = clone;
+  }
+  // rosto: mesma malha do visor (tem UV da janela inteira), com a textura do rosto por cima
+  if (visorClone && J.face) {
+    const geo = visorClone.geometry.clone();
+    const uv = geo.attributes.uv;
+    if (uv) { for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); uv.needsUpdate = true; } // glTF → convenção three (flipY)
+    const mat = J.face.material;
+    mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -2;
+    const faceMesh = new THREE.Mesh(geo, mat);
+    faceMesh.name = 'keep_face'; faceMesh.renderOrder = 3;
+    faceMesh.position.copy(visorClone.position); faceMesh.quaternion.copy(visorClone.quaternion); faceMesh.scale.copy(visorClone.scale);
+    J.face.parent.remove(J.face);
+    visorClone.parent.add(faceMesh);
+    J.face = faceMesh;
   }
 }
 
