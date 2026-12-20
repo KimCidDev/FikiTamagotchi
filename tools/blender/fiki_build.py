@@ -204,7 +204,7 @@ def place(o, pos3, rot=(0, 0, 0)):
 # ---------------- cabeça (v2: medida nas vistas dos vídeos e nas imagens 2D) ----------------
 HEAD_C = (0.0, 1.40, 0.0)   # v3: medido no frame de frente (pescoço visível entre capuz e cabeça)          # centro da cabeça (three)
 HEAD_A, HEAD_B, HEAD_D = 0.42, 0.335, 0.39   # semi-eixos: largura, altura, profundidade
-HEAD_E1, HEAD_E2 = 0.82, 0.78      # expoentes do superelipsoide (vertical, horizontal)
+HEAD_E1, HEAD_E2 = 0.82, 0.96      # expoentes do superelipsoide (vertical, horizontal)
 
 def _sgnpow(v, e):
     return math.copysign(abs(v) ** e, v)
@@ -256,7 +256,7 @@ def build_head(M):
     # v5 (correção do Kim): visor MENOR, com mais casco claro em volta, formato de "feijão":
     # contorno orgânico e arredondado, topo levemente achatado com um leve afundado no meio,
     # base mais estreita e cheia. ~70% da largura e ~55% da altura do casco.
-    VIS_W, VIS_H, VIS_UP = 0.68, 0.66, 0.04
+    VIS_W, VIS_H, VIS_UP = 0.80, 0.66, 0.04   # v7: contorna mais a cabeça (aparece de perfil)
     N_TOP, N_BOT = 2.0, 2.6
     def win(r, t):
         c, s_ = math.cos(t), math.sin(t)
@@ -274,11 +274,11 @@ def build_head(M):
     bm = bmesh.new()
     NR, NT = 14, 96
     uvl = bm.loops.layers.uv.new("UVMap")
-    center = bm.verts.new(V(*visor_pt(0, 0, 0.012)))
+    center = bm.verts.new(V(*visor_pt(0, 0, 0.05)))
     rings = []
     for k in range(1, NR + 1):
         r = k / NR
-        lift = 0.012 - 0.004 * r ** 4           # leve abaulado, encosta no casco na borda
+        lift = 0.008 + 0.042 * (1 - r ** 2.2)   # v7: visor abaulado para fora, encosta no casco na borda
         rings.append([bm.verts.new(V(*visor_pt(r, 2 * math.pi * i / NT, lift))) for i in range(NT)])
     def uvof(vert_r, t):
         u, v = win(vert_r, t)
@@ -300,31 +300,58 @@ def build_head(M):
     # fones: almofada + placa + disco com o F + aro claro, um pouco para trás
     for sx in (-1, 1):
         side = 'L' if sx > 0 else 'R'
-        d = Vector((sx, -0.05, -0.16)).normalized()
+        d = Vector((sx, -0.06, -0.19)).normalized()   # v8: centro da lateral
         rr = head_radius_dir(d)
         base = Vector(HEAD_C) + d * (rr - 0.01)
-        def disc(name, mat, r1, r2, depth, off):
-            o = cylinder(name, mat, r1, r2, depth, 40)
-            add_mod(o, "BEVEL", width=min(0.02, depth * 0.35), segments=3, limit_method='ANGLE')
-            o.rotation_euler = (0, sx * math.pi / 2, 0)
-            o.location = V(base.x + sx * off, base.y, base.z)
-            return o
-        cushion = torus(f"phone_cushion.{side}", M["phonesDark"], 0.14, 0.046, segs=48, rsegs=16)
-        cushion.rotation_euler = (0, math.pi / 2, 0); cushion.location = V(base.x + sx * 0.03, base.y, base.z)
-        plate = disc(f"phone_cup.{side}", M["phones"], 0.178, 0.168, 0.07, 0.072)
-        inner = disc(f"phone_inner.{side}", M["phonesCore"], 0.128, 0.128, 0.02, 0.11)
-        ring = torus(f"phone_ring.{side}", M["ring"], 0.17, 0.008, segs=64, rsegs=8)
-        ring.rotation_euler = (0, math.pi / 2, 0); ring.location = V(base.x + sx * 0.106, base.y, base.z)
-        lg = plane(f"phone_logo.{side}", M["logo"], 0.15, 0.15)
-        lg.rotation_euler = (math.pi / 2, 0, sx * math.pi / 2)
-        lg.location = V(base.x + sx * 0.12, base.y, base.z)
-        parts += [cushion, plate, inner, ring, lg]
+        # v8: fone como CASCA que acompanha a curva da cabeça (convexa), com prato preto e logo por cima
+        up0 = Vector((0, 1, 0)); e_up = (up0 - d * up0.dot(d)).normalized()
+        e_u = d.cross(e_up).normalized() * (1 if sx > 0 else -1)
+        if e_u.dot(Vector((0, 0, -sx))) < 0: e_u = -e_u
+        R_CUP, R_BLK = 0.48, 0.42          # raio angular (rad) da casca e do prato preto
+        def cup_lift(r):
+            return 0.062 * max(0.0, 1 - (r / R_CUP) ** 6) ** 0.5
+        def on_head(a_, b_, extra):
+            dd = (d + e_u * a_ + e_up * b_).normalized()
+            r = math.atan(math.hypot(a_, b_))
+            return Vector(HEAD_C) + dd * (head_radius_dir(dd) - 0.004 + cup_lift(r) + extra)
+        def cap(name, mat, Rang, extra, NRr=12, NTt=64):
+            bmc = bmesh.new()
+            c0 = bmc.verts.new(V(*on_head(0, 0, extra)))
+            rings_ = []
+            for i in range(1, NRr + 1):
+                tr = math.tan(Rang * i / NRr)
+                rings_.append([bmc.verts.new(V(*on_head(tr * math.cos(2 * math.pi * k / NTt), tr * math.sin(2 * math.pi * k / NTt), extra))) for k in range(NTt)])
+            for k in range(NTt):
+                bmc.faces.new((c0, rings_[0][k], rings_[0][(k + 1) % NTt]))
+            for i in range(NRr - 1):
+                for k in range(NTt):
+                    bmc.faces.new((rings_[i][k], rings_[i + 1][k], rings_[i + 1][(k + 1) % NTt], rings_[i][(k + 1) % NTt]))
+            bmesh.ops.recalc_face_normals(bmc, faces=bmc.faces)
+            return mesh_from_bm(name, bmc, mat)
+        plate = cap(f"phone_cup.{side}", M["phones"], R_CUP, 0.0, NRr=16)
+        inner = cap(f"phone_inner.{side}", M["phonesCore"], R_BLK, 0.004)
+        rim = [on_head(math.tan(R_BLK) * math.cos(2 * math.pi * k / 96), math.tan(R_BLK) * math.sin(2 * math.pi * k / 96), 0.004) for k in range(96)]
+        ring = tube_through(f"phone_ring.{side}", M["ring"], rim, 0.006, closed=True, segs=8)
+        # logo maior, projetado na casca
+        LS, NG = 0.47, 8          # tamanho em unidades tangentes (~0.175 de lado)
+        bml = bmesh.new(); uvl = bml.loops.layers.uv.new("UVMap"); grid = {}
+        for i in range(NG + 1):
+            for j in range(NG + 1):
+                grid[i, j] = bml.verts.new(V(*on_head((i / NG - 0.5) * LS, (j / NG - 0.5) * LS, 0.008)))
+        for i in range(NG):
+            for j in range(NG):
+                f = bml.faces.new((grid[i, j], grid[i + 1, j], grid[i + 1, j + 1], grid[i, j + 1]))
+                for l, (ii, jj) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
+                    l[uvl].uv = (ii / NG, jj / NG)
+        bmesh.ops.recalc_face_normals(bml, faces=bml.faces)
+        lg = mesh_from_bm(f"phone_logo.{side}", bml, M["logo"], smooth=False)
+        parts += [plate, inner, ring, lg]
 
     # tiara: arco roxo por cima da cabeça, ligando os fones (atrás da aleta)
     band_pts = []
     for i in range(41):
         a = -1.32 + 2.64 * i / 40
-        d = Vector((math.sin(a), math.cos(a), -0.2)).normalized()
+        d = Vector((math.sin(a), math.cos(a), -0.32)).normalized()
         band_pts.append(Vector(HEAD_C) + d * (head_radius_dir(d) + 0.018))
     band = tube_through("headband", M["phones"], band_pts, 0.017, closed=False, flat=3.4, up_hint=Vector((0, 0, 1)), segs=12)
     parts.append(band)
@@ -360,19 +387,21 @@ def tube_through(name, material, pts, radius, closed=False, flat=1.0, up_hint=No
     return mesh_from_bm(name, bm, material)
 
 def build_fin(M):
-    """Aleta: folha grossa (topete) que nasce no alto, atrás e à direita, e arqueia para a frente/esquerda.
-    Degradê: ciano na base → violeta/rosa na ponta."""
+    """Aleta v6 (Kim): raiz FINA saindo do topo, um pouco à direita do centro; engrossa ~2.5x,
+    dobra por cima e cai para o lado (esquerda da tela) em forma de feijão: convexa em cima,
+    curva para o centro embaixo. Ponta arredondada, nem fina nem tão larga quanto a barriga.
+    Degradê: azul claro na raiz → violeta na ponta."""
     top = HEAD_C[1] + HEAD_B
-    P0 = Vector((0.10, top - 0.07, -0.07))
-    P1 = Vector((0.16, top + 0.15, -0.03))
-    P2 = Vector((-0.05, top + 0.21, 0.05))
-    P3 = Vector((-0.32, top + 0.08, 0.10))
+    P0 = Vector((0.11, top - 0.05, -0.05))
+    P1 = Vector((0.17, top + 0.10, -0.01))
+    P2 = Vector((0.0, top + 0.15, 0.04))
+    P3 = Vector((-0.31, top + 0.10, 0.08))
     def bez(s):
         a = (1 - s) ** 3; b = 3 * (1 - s) ** 2 * s; c = 3 * (1 - s) * s ** 2; d = s ** 3
         return P0 * a + P1 * b + P2 * c + P3 * d
-    NS, NC = 48, 28
-    FIN_SCALE = 1.3
-    base_c, mid_c, tip_c = Vector(hexrgb("#3ee6f2")[:3]), Vector(hexrgb("#8b7bff")[:3]), Vector(hexrgb("#c75cf2")[:3])
+    NS, NC = 56, 28
+    base_c, mid_c, tip_c = Vector(hexrgb("#7ad8f7")[:3]), Vector(hexrgb("#7f8ff2")[:3]), Vector(hexrgb("#9d5fe6")[:3])
+    TH_ROOT, TH_MAX, S_MAX, S_CAP = 0.034, 0.088, 0.6, 0.84
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Col")
     rows = []
@@ -384,25 +413,31 @@ def build_fin(M):
         if side.length < 1e-4: side = Vector((1, 0, 0))
         side.normalize()
         up = side.cross(T).normalized()
-        # largura (folha) e espessura ao longo do comprimento: base fina, barriga larga, ponta arredondada
-        # base gorda (sai direto do casco), barriga larga, ponta arredondada
-        w = 0.155 * (0.62 + 0.38 * math.sin(math.pi * s_)) * max(0.0, 1 - s_ ** 3) ** 0.45 + 0.01
-        th = 0.075 * max(0.0, 1 - s_ ** 2.2) ** 0.5 + 0.012
+        # espessura vista de frente: fina na raiz, cresce ~2.5x até a barriga, mantém e fecha em ponta redonda
+        g = min(1.0, s_ / S_MAX)
+        th = TH_ROOT + (TH_MAX - TH_ROOT) * (math.sin(g * math.pi / 2) ** 1.4)
+        if s_ > S_MAX:
+            th = TH_MAX - (TH_MAX - 0.066) * ((s_ - S_MAX) / (1 - S_MAX))   # ponta: ~0.05, menos que a barriga
+        if s_ > S_CAP:                                                     # tampa arredondada
+            th *= math.sqrt(max(0.0, 1 - ((s_ - S_CAP) / (1 - S_CAP)) ** 2))
+        w = th * 1.35                                                      # profundidade (frente-trás)
         row = []
         for k in range(NC):
             a = 2 * math.pi * k / NC
-            q = p + side * math.cos(a) * w + up * math.sin(a) * th
-            q = P0 + (q - P0) * FIN_SCALE
+            sa = math.sin(a)
+            bulge = 1.12 if sa > 0 else 0.9                                # feijão: convexo em cima, contido embaixo
+            q = p + side * math.cos(a) * w + up * sa * th * bulge
             row.append(bm.verts.new(V(*q)))
         rows.append(row)
     for i in range(NS):
         for k in range(NC):
-            f = bm.faces.new((rows[i][k], rows[i][(k + 1) % NC], rows[i + 1][(k + 1) % NC], rows[i + 1][k]))
-    for r in (rows[0], rows[-1]):
-        bm.faces.new(r)
+            bm.faces.new((rows[i][k], rows[i][(k + 1) % NC], rows[i + 1][(k + 1) % NC], rows[i + 1][k]))
+    bm.faces.new(rows[0])
+    tipc = bm.verts.new(V(*bez(1.0)))
+    for k in range(NC):
+        bm.faces.new((rows[-1][k], rows[-1][(k + 1) % NC], tipc))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    # cor por posição ao longo da folha
-    vidx = {}
+    vidx = {tipc: 1.0}
     for i, row in enumerate(rows):
         for v in row: vidx[v] = i / NS
     for face in bm.faces:
