@@ -1,6 +1,7 @@
 // Renderer 2D/2.5D do Fiki: recorte do personagem + rosto vetorial animável.
 // Implementa o mesmo contrato que o renderer 3D (ver contract.js).
 import { FACE, POINTS, EXPRESSIONS, eyeSvg, mouthSvg, visorPath } from './expressions.js';
+import { t } from '../i18n.js';
 
 const VB = { w: 528, h: 971 };
 const BASE_SRC = 'assets/images/fiki-base.webp';
@@ -10,7 +11,7 @@ export function createFiki2D({ mount, reducedMotion = false }) {
   const el = document.createElement('div');
   el.className = 'fiki';
   el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', 'Fiki, o robozinho. Toque para fazer carinho.');
+  el.setAttribute('aria-label', t('fiki.aria'));
   const f = FACE;
   el.innerHTML = `
     <div class="fiki-shadow"></div>

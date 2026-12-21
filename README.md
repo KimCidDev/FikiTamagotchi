@@ -11,7 +11,17 @@ python3 -m http.server 8000   # ou qualquer servidor estático
 ```
 Para o GitHub Pages, publique a raiz do branch `main`.
 
-## v5.5 — capa animada, ícone de app e domínio (atual)
+## v5.6 — três idiomas (atual)
+
+- O jogo fala inglês, português e espanhol, com a mesma regra do site femik.ca: **inglês é o padrão**, e português ou espanhol só quando o aparelho (celular, tablet, computador) está nesse idioma. Não há escolha por link nem botão.
+- Tudo traduzido: página inicial, menus, avisos, falas do Fiki, conversa, brinquedos, comidas, curiosidades do telescópio e as 50 perguntas do quiz.
+- Inglês do Canadá (colour, favourite) e espanhol da Espanha (ordenador, móvil, zumo), como os mercados de cada idioma da Femik.
+- Onde fica:
+  - `src/i18n.js`: detecção do idioma, `tx('pt', 'en', 'es')` para textos no código, `t('chave')` e `data-i18n*` para o HTML;
+  - `src/quiz-i18n.js`: quiz em EN e ES, na mesma ordem do português.
+- O HTML vem em inglês (padrão) e o JavaScript troca para PT/ES antes de a página inicial aparecer.
+
+## v5.5 — capa animada, ícone de app e domínio
 
 - Endereço: https://fiki.femik.ca (GitHub Pages com domínio próprio, arquivo `CNAME`).
 - Ícone de app: ao "Adicionar à Tela de Início" (iPhone/Android) aparece o rosto do Fiki com o nome "The Fiki", no lugar do F genérico (`assets/icons/`, `manifest.webmanifest`; gerados por `tools/icon/make_icons.py`).

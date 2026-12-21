@@ -1,8 +1,8 @@
 {
   "name": "The Fiki · Femik",
   "short_name": "The Fiki",
-  "description": "Fiki, o robozinho da Femik. Um bichinho virtual para cuidar.",
-  "lang": "pt-BR",
+  "description": "Fiki, Femik's little robot. A virtual pet to look after.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

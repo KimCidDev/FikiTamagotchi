@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createIsland, groundHeight, ISLAND_RADIUS } from '../world/island.js';
 import { createProps } from '../world/props.js';
 import { FOODS } from '../world/pixel.js';
+import { tx } from '../i18n.js';
 import { TOYS, SKY_FACTS } from '../world/toys.js';
 import { buildFiki, applyGLB, HIPS_Y } from './fikiRig.js';
 import { GLTFLoader } from '../../vendor/three/addons/GLTFLoader.js';
@@ -331,7 +332,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
       J.watch.material.color.set('#35e6f5');
     } else hooks.sfx('sparkle');
     props.fridge.order(food, 1.8);
-    hooks.say(`${FOODS[food].label}… carregando!`, 1800);
+    hooks.say(`${FOODS[food].label}… ${tx('carregando!', 'loading!', '¡cargando!')}`, 1800);
     await wait(1900);
     props.fridge.ready();
     hooks.sfx('ding');
@@ -341,7 +342,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     hooks.onWorld();
     setTimeout(() => props.fridge.idle(), 1400);
     if (isIdle() && isFree()) await fetchHold('item', item);
-    else hooks.say(`${FOODS[food].label} pronto! Tá lá na geladeira.`, 1800);
+    else hooks.say(`${FOODS[food].label} ${tx('pronto! Tá lá na geladeira.', 'ready! It’s by the fridge.', '¡listo! Está junto a la nevera.')}`, 1800);
   }
   async function bringToy(kind, isIdle = () => true) {
     let ref, type;
@@ -379,7 +380,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
       grab(type, ref);
     }
     await turnToCamera();
-    hooks.say(type === 'item' ? 'Peguei! O que eu faço?' : 'Peguei! Bora brincar?', 1600);
+    hooks.say(type === 'item' ? tx('Peguei! O que eu faço?', 'Got it! What should I do?', '¡Lo tengo! ¿Qué hago?') : tx('Peguei! Bora brincar?', "Got it! Let's play?", '¡Lo tengo! ¿Jugamos?'), 1600);
     endTask(tok);
   }
   async function eatHeld() {
@@ -433,7 +434,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     const a = ahead(0.45);
     const rest = props.spawnItem(item.food, 'rest', a.x, a.z);
     rest.mesh.position.set(a.x, groundHeight(a.x, a.z), a.z);
-    hooks.say('Hmm! Sobrou um pouquinho…', 2000);
+    hooks.say(tx('Hmm! Sobrou um pouquinho…', 'Mmm! A little bit is left…', '¡Mmm! Sobró un poquito…'), 2000);
     expr = 'happy'; face.set({ expr, mouth: null });
     hooks.onWorld();
     endTask(tok);
@@ -456,7 +457,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     await wait(280);
     if (Math.hypot(b.pos.x - pos.x, b.pos.z - pos.z) < 0.7) { props.kickBall(pos.x, pos.z, 3.4); hooks.sfx('pop'); hooks.change({ happiness: 6, battery: -2 }); }
     await kp;
-    hooks.say(['Gol!', 'Chutei!', 'Olha a bola!'][Math.floor(Math.random() * 3)], 1400);
+    hooks.say(tx(['Gol!', 'Chutei!', 'Olha a bola!'], ['Goal!', 'Kick!', 'Watch the ball!'], ['¡Gol!', '¡Chuté!', '¡Mira la pelota!'])[Math.floor(Math.random() * 3)], 1400);
     hooks.onWorld();
     endTask(tok);
   }
@@ -469,7 +470,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
       await faceTo(props.chest.group.position.x, props.chest.group.position.z);
       props.chest.setOpen(true); hooks.sfx('wake');
       await wait(350);
-      props.popBall(); hooks.say('A bola!', 1300);
+      props.popBall(); hooks.say(tx('A bola!', 'The ball!', '¡La pelota!'), 1300);
       await wait(700); props.chest.setOpen(false);
       hooks.onWorld();
       return endTask(tok);
@@ -488,7 +489,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     await wait(300);
     await runClip('drop');
     held = null; props.ballToChest();
-    hooks.sfx('ding'); hooks.change({ tidy: 8 }); hooks.say('Guardadinha!', 1400);
+    hooks.sfx('ding'); hooks.change({ tidy: 8 }); hooks.say(tx('Guardadinha!', 'All put away!', '¡Guardadita!'), 1400);
     await wait(300); props.chest.setOpen(false);
     hooks.onWorld();
     endTask(tok);
@@ -631,7 +632,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
       hooks.sfx('sparkle');
       await wait(900);
       await runClip('hop');
-      hooks.say('Nasceu uma flor!', 1800);
+      hooks.say(tx('Nasceu uma flor!', 'A flower grew!', '¡Nació una flor!'), 1800);
       hooks.change({ happiness: 8, tidy: 6, battery: -2 });
     }
     if (tok !== taskToken) return;
@@ -668,7 +669,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     const tok = ++taskToken;
     for (const k of props.toysOut()) { if (!(await storeToy(k, tok))) return; }
     if (!props.ball.inChest) return openChest();   // a rotina da bola busca, guarda e encerra
-    hooks.say('Tudo guardadinho!', 1600);
+    hooks.say(tx('Tudo guardadinho!', 'Everything put away!', '¡Todo guardadito!'), 1600);
     endTask(tok);
   }
 
@@ -679,7 +680,7 @@ export async function createFiki3D({ mount, reducedMotion = false, worldState = 
     await faceTo(item.pos.x, item.pos.z);
     await runClip('pickup'); if (tok !== taskToken) return;
     grab('item', item);
-    hooks.say('Peguei!', 1000);
+    hooks.say(tx('Peguei!', 'Got it!', '¡Lo tengo!'), 1000);
     endTask(tok);
   }
 

@@ -1,3 +1,4 @@
+import { t, tx, applyPage } from './i18n.js';
 import * as S from './state.js';
 import { startCoverVideo } from './ui/coverVideo.js';
 import { unlock, setEnabled } from './audio.js';
@@ -11,6 +12,7 @@ import { FOODS, spriteCanvas } from './world/pixel.js';
 import { TOYS } from './world/toys.js';
 
 const $ = (s) => document.querySelector(s);
+applyPage(); // idioma do aparelho (EN padrão; PT/ES pelo aparelho), como no site femik.ca
 let started = false;   // depois do Jogar
 let offline = false;   // v5.2: bateria zerada
 const bootStart = performance.now();
@@ -117,7 +119,7 @@ Object.entries(TOYS).forEach(([id, ty]) => {
   b.appendChild(spriteCanvas(ty.sprite, 64));
   const name = document.createElement('span'); name.textContent = ty.label; b.appendChild(name);
   const hint = document.createElement('small'); hint.textContent = ty.hint; b.appendChild(hint);
-  const tag = document.createElement('em'); tag.className = 'toy-out'; tag.textContent = 'Na ilha'; tag.hidden = true; b.appendChild(tag);
+  const tag = document.createElement('em'); tag.className = 'toy-out'; tag.textContent = t('toy.out'); tag.hidden = true; b.appendChild(tag);
   b.addEventListener('click', () => game.playToy(id));
   toyList.appendChild(b); toyBtns[id] = { b, tag };
 });
@@ -146,7 +148,7 @@ $('#stage').addEventListener('pointerleave', () => fiki.lookReset());
 const muteBtn = $('#mute');
 function paintMute(on) {
   muteBtn.innerHTML = on ? ICONS.soundOn : ICONS.soundOff;
-  muteBtn.setAttribute('aria-label', on ? 'Som ligado' : 'Som desligado');
+  muteBtn.setAttribute('aria-label', t(on ? 'top.soundOn' : 'top.soundOff'));
   muteBtn.setAttribute('aria-pressed', String(!on));
 }
 setEnabled(S.get().soundOn);
@@ -167,7 +169,7 @@ function applyTheme() {
   const dark = isDark();
   $('#app').classList.toggle('dark', dark);
   themeBtn.innerHTML = dark ? ICONS.moonDark : ICONS.sun;
-  themeBtn.setAttribute('aria-label', dark ? 'Anoitecer (tocar para amanhecer)' : 'Amanhecer (tocar para anoitecer)');
+  themeBtn.setAttribute('aria-label', t(dark ? 'top.themeDark' : 'top.themeLight'));
   current.setMode?.(dark ? 'dusk' : 'dawn');
   if (!is3D() && !game.isResting()) { $('#night').classList.toggle('on', dark); room2d.setNight(dark); }
 }
@@ -202,7 +204,7 @@ $('#brand').addEventListener('click', () => { siteGo.hidden = true; siteHold.hid
 
 // Status
 // v5.2: insígnias com a cor do estado (no celular só elas aparecem; o toque mostra a barra em destaque)
-const STATES = { good: 'Muito bom', ok: 'Ok', warn: 'Cuidado', crit: 'Crítico' };
+const STATES = { good: t('state.good'), ok: t('state.ok'), warn: t('state.warn'), crit: t('state.crit') };
 const stateOf = (v) => (v >= 75 ? 'good' : v >= 50 ? 'ok' : v >= 25 ? 'warn' : 'crit');
 const detail = $('#meterDetail');
 let detailStat = null, detailTimer = null;
@@ -253,12 +255,12 @@ function enterOffline() {
   $('#app').classList.add('offline');
   powerCard.hidden = false;
   rechargeBtn.disabled = false;
-  rechargeBtn.querySelector('.recharge-label').textContent = 'Recarregar bateria';
+  rechargeBtn.querySelector('.recharge-label').textContent = t('power.recharge');
 }
 rechargeBtn.addEventListener('click', () => {
   if (!offline || rechargeBtn.disabled) return;
   rechargeBtn.disabled = true;
-  rechargeBtn.querySelector('.recharge-label').textContent = 'Recarregando…';
+  rechargeBtn.querySelector('.recharge-label').textContent = t('power.charging');
   ui.charging(true);
   sfx.charge();
   const t0 = performance.now(), from = S.get().battery;
@@ -362,12 +364,12 @@ function tronTo(from, onDone) {
 trashBtn.addEventListener('click', async () => {
   // v5.4: a lixeira só cuida das comidas; brinquedos são com a vassoura
   const list = current.trashCandidates?.() || [];
-  if (!list.length) { game.say('Nenhuma comida no chão!', 1500); return; }
+  if (!list.length) { game.say(tx('Nenhuma comida no chão!', 'No food on the ground!', '¡No hay comida en el suelo!'), 1500); return; }
   for (const it of list) {
     sfx.charge();
     await new Promise((res) => tronTo(current.itemScreen(it), () => { current.trashItem(it); sfx.pop(); S.change({ tidy: 12 }); res(); }));
   }
-  game.say(list.length > 1 ? 'Limpinho! Obrigado!' : 'Pro lixo!', 1600);
+  game.say(list.length > 1 ? tx('Limpinho! Obrigado!', 'All clean! Thank you!', '¡Limpito! ¡Gracias!') : tx('Pro lixo!', 'Into the bin!', '¡A la basura!'), 1600);
   game.refreshSuggestions();
 });
 
@@ -376,7 +378,7 @@ const broomBtn = $('#broom');
 broomBtn.innerHTML = ICONS.broom;
 broomBtn.addEventListener('click', () => {
   if (offline) return;
-  if (!(current.toysLoose?.() || []).length) { game.say('Os brinquedos já estão no baú!', 1500); return; }
+  if (!(current.toysLoose?.() || []).length) { game.say(tx('Os brinquedos já estão no baú!', 'The toys are already in the chest!', '¡Los juguetes ya están en el baúl!'), 1500); return; }
   broomBtn.classList.remove('gulp'); void broomBtn.offsetWidth; broomBtn.classList.add('gulp');
   game.storeToys();
 });
@@ -388,9 +390,9 @@ const heldBubble = $('#heldBubble'), heldMenu = $('#heldMenu');
 let heldKey = '';
 function heldOptions(info) {
   if (info.type === 'food') return info.state === 'full'
-    ? [['eat', 'Comer', ICONS.food], ['drop', 'Soltar', null]]
-    : [['trash', 'Jogar fora', ICONS.trash], ['drop', 'Soltar', null]];
-  return [['play', 'Brincar', ICONS.ball], ['drop', 'Soltar', null]];
+    ? [['eat', t('held.eat'), ICONS.food], ['drop', t('held.drop'), null]]
+    : [['trash', t('held.trash'), ICONS.trash], ['drop', t('held.drop'), null]];
+  return [['play', t('held.play'), ICONS.ball], ['drop', t('held.drop'), null]];
 }
 function closeHeldMenu() { heldMenu.hidden = true; heldBubble.classList.remove('open'); }
 heldBubble.addEventListener('click', () => {
@@ -407,7 +409,7 @@ heldBubble.addEventListener('click', () => {
       if (act === 'trash') {
         const it = current.heldItem?.(); if (!it) return;
         sfx.charge();
-        tronTo(current.itemScreen(it), () => { current.trashItem(it); sfx.pop(); S.change({ tidy: 12 }); game.say('Pro lixo!', 1300); });
+        tronTo(current.itemScreen(it), () => { current.trashItem(it); sfx.pop(); S.change({ tidy: 12 }); game.say(tx('Pro lixo!', 'Into the bin!', '¡A la basura!'), 1300); });
       } else game.heldAction(act);
     });
     heldMenu.appendChild(b);
@@ -482,8 +484,8 @@ try3D({ mount: $('#scene3d'), reducedMotion, worldState: S.get().world }).then((
     const minTop = $('.status').getBoundingClientRect().bottom - r.top + bubble.offsetHeight + 10;
     bubble.style.top = `${Math.max(minTop, p.y - r.top - 8)}px`;
   });
-  current.on('called', () => game.say('Tô indo!', 1400));
-  current.on('arrive', () => { if (Math.random() < 0.6) game.say(['Cheguei!', 'Aqui?', 'Oba!'][Math.floor(Math.random() * 3)], 1400); });
+  current.on('called', () => game.say(tx('Tô indo!', 'Coming!', '¡Ya voy!'), 1400));
+  current.on('arrive', () => { if (Math.random() < 0.6) game.say(tx(['Cheguei!', 'Aqui?', 'Oba!'], ['Here I am!', 'Here?', 'Yay!'], ['¡Llegué!', '¿Aquí?', '¡Bien!'])[Math.floor(Math.random() * 3)], 1400); });
   current.on('tooSlow', () => {
     current.destroy();
     app.classList.remove('is3d');

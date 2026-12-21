@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#07060f" />
-  <meta name="description" content="Fiki, o robozinho da Femik. Um bichinho virtual para cuidar." />
+  <meta name="description" content="Fiki, Femik's little robot. A virtual pet to look after." />
   <title>The Fiki · Femik</title>
   <meta name="claude:search" content="Bichinho virtual estilo Tamagotchi com o Fiki, um robozinho de visor preto e olhos ciano. A criança dá comida, brinca, faz carinho, põe para descansar, conversa e faz pequenas missões, e o robô reage com expressões, sons e animações. Tela clara lilás, botões grandes, feita para celular." />
   <meta name="color-scheme" content="dark" />
@@ -36,53 +36,53 @@
     <div class="glow g1"></div><div class="glow g2"></div><div class="grid-bg"></div>
     <div class="home-inner">
       <div class="home-copy">
-        <a href="https://femik.ca" target="_blank" rel="noopener" aria-label="Femik (abre o site)"><img class="home-logo" src="assets/logo/femik-logo-horizontal.svg" alt="Femik" /></a>
-        <span class="eyebrow">Brinquedo digital da Femik</span>
+        <a href="https://femik.ca" target="_blank" rel="noopener" aria-label="Femik (opens the website)" data-i18n-aria="home.logoAria"><img class="home-logo" src="assets/logo/femik-logo-horizontal.svg" alt="Femik" /></a>
+        <span class="eyebrow" data-i18n="home.eyebrow">A digital toy by Femik</span>
         <h1 id="home-title">The <span class="grad">Fiki</span></h1>
-        <p>Cuide do robozinho da Femik: dê comida, brinque, faça carinho e deixe a ilha arrumadinha.</p>
+        <p data-i18n="home.lead">Look after Femik's little robot: feed him, play, give him cuddles and keep the island tidy.</p>
         <div class="home-actions">
           <button type="button" class="btn btn-lg" id="playBtn">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>
-            Jogar
+            <span data-i18n="home.play">Play</span>
           </button>
           <a class="btn btn-ghost btn-lg femik-link" href="https://femik.ca" target="_blank" rel="noopener">
-            Conheça a Femik
+            <span data-i18n="home.meet">Meet Femik</span>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
         </div>
-        <div class="home-chips"><span class="chip">Sem anúncios</span><span class="chip">Sem cadastro</span><span class="chip">De 3 a 8 anos</span></div>
+        <div class="home-chips"><span class="chip" data-i18n="home.chip1">No ads</span><span class="chip" data-i18n="home.chip2">No sign-up</span><span class="chip" data-i18n="home.chip3">Ages 3 to 8</span></div>
       </div>
-      <div class="home-art"><div class="cover-box"><img src="assets/images/fiki-cover.webp" alt="Fiki, o robozinho da Femik, acenando" width="825" height="1072" /></div></div>
+      <div class="home-art"><div class="cover-box"><img src="assets/images/fiki-cover.webp" alt="Fiki, Femik's little robot, waving" data-i18n-alt="home.coverAlt" width="825" height="1072" /></div></div>
     </div>
   </section>
 
   <div id="app" class="app">
     <header class="top">
-      <button class="brand" id="brand" type="button" aria-label="Sobre o Fiki">
+      <button class="brand" id="brand" type="button" aria-label="About Fiki" data-i18n-aria="top.about">
         <img src="assets/logo/femik-simbolo.svg" alt="" />
         <span>The Fiki</span>
         <svg class="brand-info" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.2v.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       </button>
       <div class="top-right">
-        <button class="icon-btn" id="theme" type="button" aria-label="Amanhecer ou anoitecer"></button>
-        <button class="icon-btn" id="mute" type="button" aria-label="Som ligado" aria-pressed="false"></button>
+        <button class="icon-btn" id="theme" type="button" aria-label="Dawn or dusk"></button>
+        <button class="icon-btn" id="mute" type="button" aria-label="Sound on" aria-pressed="false"></button>
       </div>
     </header>
 
-    <section class="status" aria-label="Como o Fiki está">
-      <div class="meter" data-stat="battery" data-label="Bateria" tabindex="0" role="meter" aria-label="Bateria" aria-valuemin="0" aria-valuemax="100">
+    <section class="status" aria-label="How Fiki is doing" data-i18n-aria="status.aria">
+      <div class="meter" data-stat="battery" data-label="Battery" data-i18n-label="stat.battery" tabindex="0" role="meter" aria-label="Battery" data-i18n-aria="stat.battery" aria-valuemin="0" aria-valuemax="100">
         <span class="meter-icon" data-icon="battery"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
-      <div class="meter" data-stat="hunger" data-label="Barriguinha" tabindex="0" role="meter" aria-label="Barriguinha" aria-valuemin="0" aria-valuemax="100">
+      <div class="meter" data-stat="hunger" data-label="Tummy" data-i18n-label="stat.hunger" tabindex="0" role="meter" aria-label="Tummy" data-i18n-aria="stat.hunger" aria-valuemin="0" aria-valuemax="100">
         <span class="meter-icon" data-icon="food"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
-      <div class="meter" data-stat="happiness" data-label="Carinho" tabindex="0" role="meter" aria-label="Carinho" aria-valuemin="0" aria-valuemax="100">
+      <div class="meter" data-stat="happiness" data-label="Cuddles" data-i18n-label="stat.happiness" tabindex="0" role="meter" aria-label="Cuddles" data-i18n-aria="stat.happiness" aria-valuemin="0" aria-valuemax="100">
         <span class="meter-icon" data-icon="heart"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
-      <div class="meter" data-stat="tidy" data-label="Ambiente" tabindex="0" role="meter" aria-label="Ambiente" aria-valuemin="0" aria-valuemax="100">
+      <div class="meter" data-stat="tidy" data-label="Tidy island" data-i18n-label="stat.tidy" tabindex="0" role="meter" aria-label="Tidy island" data-i18n-aria="stat.tidy" aria-valuemin="0" aria-valuemax="100">
         <span class="meter-icon" data-icon="sparkle"></span>
         <span class="meter-track"><span class="meter-fill"></span></span>
       </div>
@@ -97,44 +97,44 @@
       <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
       <div class="fx" id="fx" aria-hidden="true"></div>
       <svg class="tron" id="tron" aria-hidden="true"></svg>
-      <button type="button" class="trash broom" id="broom" aria-label="Vassoura: guardar os brinquedos no baú" hidden></button>
-      <button type="button" class="trash" id="trash" aria-label="Lixeira: jogar fora as comidas do chão" hidden></button>
-      <button type="button" class="held-bubble" id="heldBubble" aria-label="O que fazer com o que o Fiki está segurando" hidden></button>
+      <button type="button" class="trash broom" id="broom" aria-label="Broom: put the toys back in the chest" data-i18n-aria="stage.broom" hidden></button>
+      <button type="button" class="trash" id="trash" aria-label="Bin: throw away the food on the ground" data-i18n-aria="stage.trash" hidden></button>
+      <button type="button" class="held-bubble" id="heldBubble" aria-label="What to do with what Fiki is holding" data-i18n-aria="stage.held" hidden></button>
       <div class="held-menu" id="heldMenu" hidden></div>
     </main>
 
-    <nav class="actions" aria-label="Cuidar do Fiki">
-      <button type="button" class="act" data-action="eat"><span class="act-icon" data-icon="food"></span><span>Comer</span></button>
-      <button type="button" class="act" data-action="play"><span class="act-icon" data-icon="ball"></span><span>Brincar</span></button>
-      <button type="button" class="act" data-action="pet"><span class="act-icon" data-icon="heart"></span><span>Carinho</span></button>
-      <button type="button" class="act" data-action="rest"><span class="act-icon" data-icon="moon"></span><span>Descansar</span></button>
-      <button type="button" class="act" data-action="talk"><span class="act-icon" data-icon="chat"></span><span>Conversar</span></button>
-      <button type="button" class="act" data-action="idea"><span class="act-icon" data-icon="bulb"></span><span>Ideia</span></button>
+    <nav class="actions" aria-label="Look after Fiki" data-i18n-aria="actions.aria">
+      <button type="button" class="act" data-action="eat"><span class="act-icon" data-icon="food"></span><span data-i18n="act.eat">Eat</span></button>
+      <button type="button" class="act" data-action="play"><span class="act-icon" data-icon="ball"></span><span data-i18n="act.play">Play</span></button>
+      <button type="button" class="act" data-action="pet"><span class="act-icon" data-icon="heart"></span><span data-i18n="act.pet">Cuddle</span></button>
+      <button type="button" class="act" data-action="rest"><span class="act-icon" data-icon="moon"></span><span data-i18n="act.rest">Rest</span></button>
+      <button type="button" class="act" data-action="talk"><span class="act-icon" data-icon="chat"></span><span data-i18n="act.talk">Talk</span></button>
+      <button type="button" class="act" data-action="idea"><span class="act-icon" data-icon="bulb"></span><span data-i18n="act.idea">Idea</span></button>
     </nav>
 
     <section class="power-off" id="powerOff" hidden role="alert">
       <span class="power-icon" data-icon="battery"></span>
       <div class="power-text">
-        <strong>O Fiki ficou sem energia</strong>
-        <span>A bateria dele chegou a zero e ele desligou.</span>
+        <strong data-i18n="power.title">Fiki ran out of power</strong>
+        <span data-i18n="power.text">His battery hit zero and he switched off.</span>
       </div>
-      <button type="button" class="btn btn-block recharge" id="recharge"><span class="recharge-label">Recarregar bateria</span></button>
+      <button type="button" class="btn btn-block recharge" id="recharge"><span class="recharge-label">Recharge battery</span></button>
     </section>
 
     <div class="sheet" id="tray" hidden>
       <div class="sheet-card">
-        <p class="sheet-title">O que o Fiki vai comer?</p>
+        <p class="sheet-title" data-i18n="sheet.food">What will Fiki eat?</p>
         <div class="foods" id="foods"></div>
-        <button type="button" class="ghost" data-close>Fechar</button>
+        <button type="button" class="ghost" data-close data-i18n="sheet.close">Close</button>
       </div>
     </div>
 
     <div class="sheet" id="toys" hidden>
       <div class="sheet-card">
-        <p class="sheet-title">Do que o Fiki vai brincar?</p>
+        <p class="sheet-title" data-i18n="sheet.toys">What will Fiki play with?</p>
         <div class="foods toys-grid" id="toyList"></div>
-        <button type="button" class="btn btn-ghost btn-block store-all" id="storeAll" hidden>Guardar tudo no baú</button>
-        <button type="button" class="ghost" data-close>Fechar</button>
+        <button type="button" class="btn btn-ghost btn-block store-all" id="storeAll" hidden data-i18n="sheet.storeAll">Put everything in the chest</button>
+        <button type="button" class="ghost" data-close data-i18n="sheet.close">Close</button>
       </div>
     </div>
 
@@ -150,24 +150,24 @@
 
     <div class="sheet" id="about" hidden>
       <div class="sheet-card about">
-        <p class="sheet-title">Fiki, o robozinho da Femik</p>
-        <p class="small">Um bichinho virtual para cuidar. Sem anúncios, sem compras, sem cadastro. Nada sai deste aparelho: o Fiki só guarda como ele está.</p>
+        <p class="sheet-title" data-i18n="about.title">Fiki, Femik's little robot</p>
+        <p class="small" data-i18n="about.text">A virtual pet to look after. No ads, no purchases, no sign-up. Nothing leaves this device: Fiki only remembers how he is doing.</p>
         <div class="maker">
           <img src="assets/logo/femik-logo-horizontal.svg" alt="Femik" class="maker-logo" />
-          <p class="small">Quem criou o Fiki foi a Femik: a gente faz sites, sistemas e automações para empresas em crescimento.</p>
+          <p class="small" data-i18n="about.maker">Fiki was made by Femik: we build websites, web systems and automations for growing businesses.</p>
           <!-- para adultos: segurar destrava o link (evita que a criança saia do jogo sem querer) -->
-          <button type="button" class="hold hold-site" id="siteHold"><span class="hold-fill"></span><span class="hold-label">Adulto: segure para visitar o site</span></button>
-          <a class="btn btn-block site-go" id="siteGo" href="https://femik.ca" target="_blank" rel="noopener" hidden>Abrir femik.ca
+          <button type="button" class="hold hold-site" id="siteHold"><span class="hold-fill"></span><span class="hold-label" data-i18n="about.siteHold">Grown-ups: press and hold to visit the website</span></button>
+          <a class="btn btn-block site-go" id="siteGo" href="https://femik.ca" target="_blank" rel="noopener" hidden><span data-i18n="about.siteGo">Open femik.ca</span>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
         </div>
-        <button type="button" class="hold" id="resetHold"><span class="hold-fill"></span><span class="hold-label">Segure para recomeçar o Fiki</span></button>
-        <button type="button" class="ghost" data-close>Fechar</button>
+        <button type="button" class="hold" id="resetHold"><span class="hold-fill"></span><span class="hold-label" data-i18n="about.reset">Press and hold to start Fiki over</span></button>
+        <button type="button" class="ghost" data-close data-i18n="sheet.close">Close</button>
       </div>
     </div>
   </div>
 
-  <noscript><p style="padding:2rem;font-family:sans-serif">O Fiki precisa de JavaScript para acordar.</p></noscript>
+  <noscript><p style="padding:2rem;font-family:sans-serif">Fiki needs JavaScript to wake up. · O Fiki precisa de JavaScript para acordar. · Fiki necesita JavaScript para despertar.</p></noscript>
   <script type="module">
     import { startLogo } from './src/ui/logo3d.js';
     window.__stopLogo = startLogo(document.getElementById('logo3d'));

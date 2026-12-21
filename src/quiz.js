@@ -1,12 +1,15 @@
 // Quiz do Fiki (v5.3): 50 perguntas, 3 opções. A primeira opção é sempre a certa (embaralhadas na tela).
 // Regras: errou → "tenta de novo"; errou duas vezes → o Fiki explica a certa em uma frase; acertou → festa.
 // Roteiro fechado: nada de texto livre e nada coletado.
-export const QUIZ_CATS = {
+// Inglês e espanhol em quiz-i18n.js, na mesma ordem; vale o idioma do aparelho (i18n.js).
+import { LANG } from './i18n.js';
+import { CATS_EN, CATS_ES, QUIZ_EN, QUIZ_ES, RIGHT_EN, WRONG_EN, RIGHT_ES, WRONG_ES } from './quiz-i18n.js';
+const CATS_PT = {
   animais: 'Animais', espaco: 'Espaço', terra: 'Natureza da Terra', brasil: 'Comidas do Brasil',
   espanha: 'Comidas da Espanha', canada: 'Comidas do Canadá', tec: 'Tecnologia', hist: 'História da tecnologia',
 };
 
-export const QUIZ = [
+const QUIZ_PT = [
   // ---------- animais ----------
   { cat: 'animais', q: 'Qual é o maior animal do mundo?', opts: ['Baleia-azul', 'Elefante', 'Girafa'], why: 'A baleia-azul é o maior animal que já existiu: é mais comprida que dois ônibus!' },
   { cat: 'animais', q: 'Que bicho dorme de cabeça para baixo?', opts: ['Morcego', 'Coruja', 'Papagaio'], why: 'O morcego dorme pendurado pelos pezinhos, de ponta-cabeça.' },
@@ -67,8 +70,14 @@ export const QUIZ = [
   { cat: 'hist', q: 'A roda é uma invenção bem antiga. Ela tem uns…', opts: ['5 mil anos', '50 anos', '5 dias'], why: 'A roda foi inventada há mais de 5 mil anos!' },
 ];
 
-export const QUIZ_RIGHT = ['Acertou! Você é fera!', 'Isso aí! Meu processador aplaudiu!', 'Uhul! Resposta certinha!', 'Bip bip! Correto!', 'Mandou bem demais!'];
-export const QUIZ_WRONG = ['Quase! Tenta de novo.', 'Ops, essa não. Mais uma chance!', 'Hmm… meu sensor diz que não. Tenta outra!'];
+const RIGHT_PT = ['Acertou! Você é fera!', 'Isso aí! Meu processador aplaudiu!', 'Uhul! Resposta certinha!', 'Bip bip! Correto!', 'Mandou bem demais!'];
+const WRONG_PT = ['Quase! Tenta de novo.', 'Ops, essa não. Mais uma chance!', 'Hmm… meu sensor diz que não. Tenta outra!'];
+
+const fromRows = (rows) => QUIZ_PT.map((it, i) => ({ cat: it.cat, q: rows[i][0], opts: rows[i][1], why: rows[i][2] }));
+export const QUIZ = LANG === 'pt' ? QUIZ_PT : fromRows(LANG === 'es' ? QUIZ_ES : QUIZ_EN);
+export const QUIZ_CATS = LANG === 'pt' ? CATS_PT : LANG === 'es' ? CATS_ES : CATS_EN;
+export const QUIZ_RIGHT = LANG === 'pt' ? RIGHT_PT : LANG === 'es' ? RIGHT_ES : RIGHT_EN;
+export const QUIZ_WRONG = LANG === 'pt' ? WRONG_PT : LANG === 'es' ? WRONG_ES : WRONG_EN;
 
 // Rodadas de 5 perguntas, sem repetir até passar pelas 50 (só guarda os números, nada pessoal).
 const KEY = 'fiki.quiz';

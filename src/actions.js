@@ -1,4 +1,5 @@
 import * as S from './state.js';
+import { t as T, tx } from './i18n.js';
 import { sfx } from './audio.js';
 import { ICONS } from './icons.js';
 import { DIALOGUE, pickStart, pick } from './dialogue.js';
@@ -70,8 +71,8 @@ export function createGame({ fiki, fx, room, ui }) {
     S.change({ happiness: 8 });
     if (mission?.type === 'pet3') {
       mission.count += 1;
-      say(mission.count < 3 ? `${mission.count}…` : 'Três!', 1200);
-      if (mission.count >= 3) { mission = null; await fiki.play('pet'); return victory(t, 'Resolvido! Obrigado!'); }
+      say(mission.count < 3 ? `${mission.count}…` : tx('Três!', 'Three!', '¡Tres!'), 1200);
+      if (mission.count >= 3) { mission = null; await fiki.play('pet'); return victory(t, tx('Resolvido! Obrigado!', 'Done! Thank you!', '¡Resuelto! ¡Gracias!')); }
     } else {
       say(pick('pet'));
     }
@@ -210,10 +211,10 @@ export function createGame({ fiki, fx, room, ui }) {
     if (resting) { ensureAwake().then(talk); return; }
     begin();
     fiki.setExpression('curious');
-    say('Bora conversar?', 1600);
-    ui.showTalk('Vamos jogar o Quiz do Fiki ou bater um papo?', [
-      { label: 'Quiz do Fiki!', onPick: () => startQuiz() },
-      { label: 'Bater papo', onPick: () => showNode(pickStart({ hungry: S.get().hunger < 30 })) },
+    say(tx('Bora conversar?', 'Shall we chat?', '¿Charlamos?'), 1600);
+    ui.showTalk(tx('Vamos jogar o Quiz do Fiki ou bater um papo?', "Shall we play Fiki's Quiz or just chat?", '¿Jugamos al Quiz de Fiki o charlamos un rato?'), [
+      { label: tx('Quiz do Fiki!', "Fiki's Quiz!", '¡Quiz de Fiki!'), onPick: () => startQuiz() },
+      { label: tx('Bater papo', 'Just chat', 'Charlar'), onPick: () => showNode(pickStart({ hungry: S.get().hunger < 30 })) },
     ]);
     ui.openSheet('talk');
   }
@@ -236,7 +237,7 @@ export function createGame({ fiki, fx, room, ui }) {
     fiki.setExpression('curious');
     say(item.q, 2600);
     ui.quiz.show({
-      head: `Pergunta ${quiz.i + 1} de ${quiz.round.length} · ${QUIZ_CATS[item.cat]}`,
+      head: `${tx('Pergunta', 'Question', 'Pregunta')} ${quiz.i + 1} ${tx('de', 'of', 'de')} ${quiz.round.length} · ${QUIZ_CATS[item.cat]}`,
       q: item.q,
       opts: order.map((k) => item.opts[k]),
       onPick: async (pos) => {
@@ -251,7 +252,7 @@ export function createGame({ fiki, fx, room, ui }) {
           say(QUIZ_RIGHT[Math.floor(Math.random() * QUIZ_RIGHT.length)], 2200);
           fx.stars(fiki.point('head'), 5);
           S.change({ happiness: 3 });
-          ui.quiz.next(quiz.i + 1 < quiz.round.length ? 'Próxima pergunta' : 'Ver resultado', nextQuiz);
+          ui.quiz.next(quiz.i + 1 < quiz.round.length ? tx('Próxima pergunta', 'Next question', 'Siguiente pregunta') : tx('Ver resultado', 'See my score', 'Ver resultado'), nextQuiz);
           await fiki.play('victory');
           return settle(t, 300);
         }
@@ -269,8 +270,8 @@ export function createGame({ fiki, fx, room, ui }) {
         ui.quiz.mark(order.indexOf(0), 'right');
         ui.quiz.explain(item.why);
         fiki.setExpression('idea');
-        say('A resposta é: ' + item.opts[0] + '!', 2400);
-        ui.quiz.next(quiz.i + 1 < quiz.round.length ? 'Próxima pergunta' : 'Ver resultado', nextQuiz);
+        say(tx('A resposta é: ', 'The answer is: ', 'La respuesta es: ') + item.opts[0] + '!', 2400);
+        ui.quiz.next(quiz.i + 1 < quiz.round.length ? tx('Próxima pergunta', 'Next question', 'Siguiente pregunta') : tx('Ver resultado', 'See my score', 'Ver resultado'), nextQuiz);
         await fiki.play('straighten');
         settle(t, 300);
       },
@@ -282,9 +283,10 @@ export function createGame({ fiki, fx, room, ui }) {
     if (quiz.i < quiz.round.length) return askQuiz();
     const { score, round } = quiz;
     quiz = null;
-    const msg = score === round.length ? `Uau! ${score} de ${round.length} de primeira! Gênio!`
-      : score >= 3 ? `Você acertou ${score} de ${round.length} de primeira. Muito bem!`
-      : `Você acertou ${score} de ${round.length} de primeira. E aprendeu um montão!`;
+    const n = round.length;
+    const msg = score === n ? tx(`Uau! ${score} de ${n} de primeira! Gênio!`, `Wow! ${score} out of ${n} on the first try! Genius!`, `¡Guau! ¡${score} de ${n} a la primera! ¡Genio!`)
+      : score >= 3 ? tx(`Você acertou ${score} de ${n} de primeira. Muito bem!`, `You got ${score} out of ${n} on the first try. Well done!`, `Acertaste ${score} de ${n} a la primera. ¡Muy bien!`)
+      : tx(`Você acertou ${score} de ${n} de primeira. E aprendeu um montão!`, `You got ${score} out of ${n} on the first try. And you learned loads!`, `Acertaste ${score} de ${n} a la primera. ¡Y aprendiste un montón!`);
     sfx.fanfare();
     fiki.setExpression('victory');
     fx.stars(fiki.point('head'), 8);
@@ -292,8 +294,8 @@ export function createGame({ fiki, fx, room, ui }) {
     S.change({ happiness: 8 }); S.care();
     fiki.play('victory');
     ui.showTalk(msg, [
-      { label: 'Mais 5 perguntas!', onPick: () => startQuiz() },
-      { label: 'Parar por aqui', onPick: () => { ui.closeSheets(); settle(begin(), 200); } },
+      { label: tx('Mais 5 perguntas!', '5 more questions!', '¡5 preguntas más!'), onPick: () => startQuiz() },
+      { label: tx('Parar por aqui', 'Stop here', 'Parar aquí'), onPick: () => { ui.closeSheets(); settle(begin(), 200); } },
     ]);
   }
 
@@ -324,13 +326,13 @@ export function createGame({ fiki, fx, room, ui }) {
     if (Object.keys(delta).length) S.change(delta);
     await fiki.play(r.move || 'pet');
     if (t !== token) return;
-    if (r.then === 'victory') return victory(t, 'Achei!');
+    if (r.then === 'victory') return victory(t, tx('Achei!', 'Found you!', '¡Te encontré!'));
     if (r.openFood) return openFood();
     if (choice.next) { await wait(500); return showNode(choice.next); }
     settle(t, 300);
   }
 
-  async function victory(t, text = 'Resolvido!') {
+  async function victory(t, text = tx('Resolvido!', 'Done!', '¡Resuelto!')) {
     fiki.setExpression('victory');
     sfx.fanfare();
     fx.stars(fiki.point('head'), 7);
@@ -355,18 +357,18 @@ export function createGame({ fiki, fx, room, ui }) {
     const kind = kinds[Math.floor(Math.random() * kinds.length)];
     if (kind === 'star') missionStar(t);
     else if (kind === 'dance') missionDance();
-    else { mission = { type: 'pet3', count: 0 }; fiki.setExpression('happy'); say('Faz 3 carinhos em mim!', 3000); }
+    else { mission = { type: 'pet3', count: 0 }; fiki.setExpression('happy'); say(tx('Faz 3 carinhos em mim!', 'Give me 3 cuddles!', '¡Hazme 3 mimos!'), 3000); }
   }
 
   function missionStar(t) {
     mission = { type: 'star' };
     fiki.setExpression('curious');
-    say('Ache a estrela escondida!', 3000);
+    say(tx('Ache a estrela escondida!', 'Find the hidden star!', '¡Encuentra la estrella escondida!'), 3000);
     const spot = STAR_SPOTS[Math.floor(Math.random() * STAR_SPOTS.length)];
     const star = document.createElement('button');
     star.type = 'button';
     star.className = 'hidden-star';
-    star.setAttribute('aria-label', 'Estrela escondida');
+    star.setAttribute('aria-label', T('star.aria'));
     star.innerHTML = ICONS.star;
     star.style.left = `${spot.x * 100}%`;
     star.style.top = `${spot.y * 100}%`;
@@ -376,7 +378,7 @@ export function createGame({ fiki, fx, room, ui }) {
     mission.hint = setTimeout(() => {
       const r = star.getBoundingClientRect();
       fiki.lookAt(r.left + r.width / 2, r.top + r.height / 2);
-      say('Psiu… olha ali!', 2000);
+      say(tx('Psiu… olha ali!', 'Psst… look over there!', 'Psst… ¡mira allí!'), 2000);
       sfx.hm();
     }, 6000);
     star.addEventListener('click', async (e) => {
@@ -386,25 +388,25 @@ export function createGame({ fiki, fx, room, ui }) {
       const tt = begin();
       await fx.fly('star', { x: r.left + r.width / 2, y: r.top + r.height / 2 }, fiki.point('head'), 600);
       fiki.lookReset();
-      victory(tt, 'Achou! Resolvido!');
+      victory(tt, tx('Achou! Resolvido!', 'You found it! Done!', '¡La encontraste! ¡Resuelto!'));
     });
   }
 
   function missionDance() {
     mission = { type: 'dance' };
     fiki.setExpression('playing');
-    ui.showTalk('Vamos dançar juntos?', [{
-      label: 'Dançar!',
+    ui.showTalk(tx('Vamos dançar juntos?', 'Shall we dance together?', '¿Bailamos juntos?'), [{
+      label: tx('Dançar!', 'Dance!', '¡Bailar!'),
       onPick: async () => {
         ui.closeSheets();
         clearMission();
         const t = begin();
         sfx.giggle();
         fx.notes(fiki.point('head'), 7);
-        say('Música!', 1500);
+        say(tx('Música!', 'Music!', '¡Música!'), 1500);
         S.change({ happiness: 6, battery: -3 });
         await fiki.play('dance');
-        if (t === token) victory(t, 'Que dança!');
+        if (t === token) victory(t, tx('Que dança!', 'What a dance!', '¡Qué baile!'));
       },
     }]);
   }
@@ -424,7 +426,7 @@ export function createGame({ fiki, fx, room, ui }) {
         const t = token;
         const messy = (fiki.getMess?.() || 0) > 0 && S.get().tidy < 45;
         if (messy && Math.random() < 0.5) {
-          sfx.hm(); say(['Tá meio bagunçado…', 'Me ajuda a limpar?', 'Tem resto no chão!'][Math.floor(Math.random() * 3)]);
+          sfx.hm(); say(tx(['Tá meio bagunçado…', 'Me ajuda a limpar?', 'Tem resto no chão!'], ['It’s a bit messy…', 'Help me tidy up?', 'There are leftovers on the ground!'], ['Está un poco desordenado…', '¿Me ayudas a limpiar?', '¡Hay restos en el suelo!'])[Math.floor(Math.random() * 3)]);
           if (fiki.trashCandidates?.().length) ui.suggest('trash');
           await fiki.play('tilt');
         } else if (m === 'sleepy' && Math.random() < 0.5) {
@@ -481,7 +483,11 @@ export function createGame({ fiki, fx, room, ui }) {
   const startIdle = () => { if (!idleStarted) { idleStarted = true; idleLoop(); } };
 
   // v5.3: brinquedos do baú
-  const TOY_LINES = { ball: 'Bola!', uke: 'Vou tocar uma música!', bubbles: 'Bolhas de sabão!', top: 'Olha o pião!', scope: 'Vamos olhar o céu!', can: 'Hora de regar!' };
+  const TOY_LINES = tx(
+    { ball: 'Bola!', uke: 'Vou tocar uma música!', bubbles: 'Bolhas de sabão!', top: 'Olha o pião!', scope: 'Vamos olhar o céu!', can: 'Hora de regar!' },
+    { ball: 'Ball!', uke: "I'll play a song!", bubbles: 'Soap bubbles!', top: 'Look at the top!', scope: "Let's look at the sky!", can: 'Watering time!' },
+    { ball: '¡Pelota!', uke: '¡Voy a tocar una canción!', bubbles: '¡Pompas de jabón!', top: '¡Mira la peonza!', scope: '¡Vamos a mirar el cielo!', can: '¡Hora de regar!' },
+  );
   async function playToy(kind) {
     ui.closeSheets();
     if (offline) return;
@@ -514,7 +520,7 @@ export function createGame({ fiki, fx, room, ui }) {
       say(TOY_LINES[info.id] || pick('play'), 1600);
       await fiki.playHeld();
     } else if (what === 'drop') {
-      say('Deixei aqui!', 1200);
+      say(tx('Deixei aqui!', 'Left it here!', '¡Lo dejo aquí!'), 1200);
       await fiki.dropHeld();
       settle(t, 300);
     }
@@ -524,7 +530,7 @@ export function createGame({ fiki, fx, room, ui }) {
     ui.closeSheets();
     if (offline) return;
     begin();
-    say('Vou guardar tudo!', 1500);
+    say(tx('Vou guardar tudo!', "I'll put it all away!", '¡Voy a guardarlo todo!'), 1500);
     fiki.storeAll?.();
   }
 
@@ -542,7 +548,7 @@ export function createGame({ fiki, fx, room, ui }) {
     const t = begin();
     sfx.wake();
     fiki.setExpression('victory');
-    say('Voltei! Bateria cheia!', 2200);
+    say(tx('Voltei! Bateria cheia!', "I'm back! Battery full!", '¡Volví! ¡Batería llena!'), 2200);
     await fiki.play('wake');
     if (t === token) await fiki.play('hop');
     settle(t, 300);

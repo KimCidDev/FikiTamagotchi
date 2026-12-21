@@ -1,3 +1,4 @@
+import { tx } from '../i18n.js';
 // Comidinhas "digital-analógicas": sprites 16×16 estilo 16 bits.
 // Cada comida tem dois estados: inteira e restos. Viram voxels no 3D e ícones na geladeira/bandeja.
 import * as THREE from 'three';
@@ -12,7 +13,7 @@ const S = (rows) => rows.map((r) => (r + '................').slice(0, 16));
 
 export const FOODS = {
   coco: {
-    label: 'Água de coco',
+    label: tx('Água de coco', 'Coconut water', 'Agua de coco'),
     full: S([
       '........pp......',
       '........p.......',
@@ -45,7 +46,7 @@ export const FOODS = {
     ]),
   },
   maca: {
-    label: 'Maçã',
+    label: tx('Maçã', 'Apple', 'Manzana'),
     full: S([
       '.......kk.......',
       '.......kb.kk....',
@@ -82,7 +83,7 @@ export const FOODS = {
     ]),
   },
   paoqueijo: {
-    label: 'Pão de queijo',
+    label: tx('Pão de queijo', 'Cheese bread', 'Pan de queso'),
     full: S([
       '................', '................', '................',
       '.....kkkkkk.....',
@@ -110,7 +111,7 @@ export const FOODS = {
     ]),
   },
   burger: {
-    label: 'Hambúrguer',
+    label: tx('Hambúrguer', 'Burger', 'Hamburguesa'),
     full: S([
       '................', '................',
       '....kkkkkkkk....',

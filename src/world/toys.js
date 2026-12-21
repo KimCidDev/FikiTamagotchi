@@ -1,11 +1,12 @@
+import { tx } from '../i18n.js';
 // Brinquedos do baú (v5.3): bola + 5 objetos, cada um com sua brincadeira.
 // Mesmo estilo "digital-analógico" das comidas: sprite 16×16 vira ícone no menu e voxels na ilha.
 const S = (rows) => rows.map((r) => (r + '................').slice(0, 16));
 
 export const TOYS = {
   ball: {
-    label: 'Bola',
-    hint: 'Chutar e correr atrás',
+    label: tx('Bola', 'Ball', 'Pelota'),
+    hint: tx('Chutar e correr atrás', 'Kick it and run after it', 'Patear y correr detrás'),
     sprite: S([
       '.....kkkkkk.....',
       '...kkwwwwwwkk...',
@@ -26,8 +27,8 @@ export const TOYS = {
     ]),
   },
   uke: {
-    label: 'Ukulele',
-    hint: 'Toca uma musiquinha e dança',
+    label: tx('Ukulele', 'Ukulele', 'Ukelele'),
+    hint: tx('Toca uma musiquinha e dança', 'Plays a little song and dances', 'Toca una cancioncita y baila'),
     sprite: S([
       '.......kk.......',
       '......kbbk......',
@@ -48,8 +49,8 @@ export const TOYS = {
     ]),
   },
   bubbles: {
-    label: 'Bolhas de sabão',
-    hint: 'Sopra bolhas que flutuam',
+    label: tx('Bolhas de sabão', 'Soap bubbles', 'Pompas de jabón'),
+    hint: tx('Sopra bolhas que flutuam', 'Blows bubbles that float', 'Sopla pompas que flotan'),
     sprite: S([
       '..........kkk...',
       '.........kaaak..',
@@ -70,8 +71,8 @@ export const TOYS = {
     ]),
   },
   top: {
-    label: 'Pião',
-    hint: 'Gira, gira, e o Fiki torce',
+    label: tx('Pião', 'Spinning top', 'Peonza'),
+    hint: tx('Gira, gira, e o Fiki torce', 'Spin, spin, and Fiki cheers', 'Gira, gira, y Fiki la anima'),
     sprite: S([
       '.......kk.......',
       '.......kbk......',
@@ -92,8 +93,8 @@ export const TOYS = {
     ]),
   },
   scope: {
-    label: 'Telescópio',
-    hint: 'Olha o céu e conta curiosidades',
+    label: tx('Telescópio', 'Telescope', 'Telescopio'),
+    hint: tx('Olha o céu e conta curiosidades', 'Looks at the sky and shares fun facts', 'Mira el cielo y cuenta curiosidades'),
     sprite: S([
       '..........kkk...',
       '........kkvvak..',
@@ -114,8 +115,8 @@ export const TOYS = {
     ]),
   },
   can: {
-    label: 'Regador',
-    hint: 'Rega a ilha e nasce uma flor',
+    label: tx('Regador', 'Watering can', 'Regadera'),
+    hint: tx('Rega a ilha e nasce uma flor', 'Waters the island and a flower grows', 'Riega la isla y nace una flor'),
     sprite: S([
       '................',
       '....kkkkk.......',
@@ -140,7 +141,7 @@ export const TOYS = {
 export const TOY_KINDS = Object.keys(TOYS).filter((k) => k !== 'ball');
 
 // Curiosidades do telescópio (curtas, para criança).
-export const SKY_FACTS = [
+export const SKY_FACTS = tx([
   'A Lua não tem luz própria: ela brilha com a luz do Sol!',
   'O Sol é uma estrela. A mais pertinho da gente!',
   'Júpiter é tão grande que caberiam mais de mil Terras dentro dele!',
@@ -149,4 +150,22 @@ export const SKY_FACTS = [
   'Na Lua tem pegadas de astronautas até hoje: lá não tem vento!',
   'Marte é chamado de planeta vermelho por causa da poeira cor de ferrugem.',
   'Algumas estrelas que vemos estão tão longe que a luz delas viajou milhares de anos.',
-];
+], [
+  "The Moon has no light of its own: it shines with the Sun's light!",
+  'The Sun is a star. The one closest to us!',
+  'Jupiter is so big that more than a thousand Earths could fit inside it!',
+  "Saturn's rings are made of ice and little rocks.",
+  "Sunlight takes about 8 minutes to get here.",
+  "Astronauts' footprints are still on the Moon: there is no wind up there!",
+  'Mars is called the red planet because of its rust-coloured dust.',
+  'Some stars we see are so far away that their light has travelled for thousands of years.',
+], [
+  '¡La Luna no tiene luz propia: brilla con la luz del Sol!',
+  'El Sol es una estrella. ¡La que tenemos más cerquita!',
+  '¡Júpiter es tan grande que dentro cabrían más de mil Tierras!',
+  'Saturno tiene anillos de hielo y piedritas.',
+  'La luz del Sol tarda unos 8 minutos en llegar hasta aquí.',
+  '¡En la Luna siguen las huellas de los astronautas: allí no hay viento!',
+  'A Marte lo llaman el planeta rojo por su polvo color óxido.',
+  'Algunas estrellas que vemos están tan lejos que su luz ha viajado miles de años.',
+]);
